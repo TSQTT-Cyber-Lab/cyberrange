@@ -1,0 +1,21 @@
+title: 'CTF-04 Web: SSRF to Mars (bypass filter localhost)'
+description: Chức năng fetch URL chặn 127.0.0.1 nhưng có thể bypass bằng IPv6 ::1, IP thập phân, hoặc 0.0.0.0.
+difficulty: medium
+category: Web Security
+time_limit_minutes: 50
+order_index: 204
+objectives:
+- Hiểu SSRF và vì sao blacklist domain/IP dễ bị bypass
+- Liệt kê các biểu diễn tương đương của localhost
+- Truy cập dịch vụ nội bộ cổng 1337
+hints:
+- 127.0.0.1 == 2130706433 (thập phân) == 0x7f000001 == ::1.
+- 0.0.0.0 và [::1] thường lọt blacklist.
+- Service nội bộ trả flag khi nhận request.
+instructions: "# CTF-04 — SSRF to Mars\n\n## Lý thuyết\nSSRF: ép server gửi request tới đích kẻ tấn công chọn. Blacklist chuỗi\n(\"127.0.0.1\", \"localhost\") thất bại vì cùng một host có nhiều cách viết:\n`::1`, `0`, `0.0.0.0`, `2130706433`, `0x7f.0.0.1`, DNS rebinding...\n\n## Bước 1: Service nội bộ + bộ lọc giả lập\n```bash\npython3 - <<'PY'\nimport ipaddress\nBLACKLIST = {\"127.0.0.1\",\"localhost\"}     # bộ lọc ngây thơ\ndef fetch(host):\n    if host in BLACKLIST:                  # chặn chuỗi đơn giản\n        return \"BLOCKED\"\n    try: ip = ipaddress.ip_address(int(host) if host.isdigit() else host.strip(\"[]\"))\n    except ValueError: return \"BAD HOST\"\n    if ip.is_loopback:                     # service noi bo\n        return \"FLAG{ssrf_localhost_filter_bypass}\"\n    return \"external\"\nfor h in [\"127.0.0.1\",\"2130706433\",\"[::1]\",\"0.0.0.0\"]:\n    print(f\"{h:>14} -> {fetch(h)}\")\nPY\n```\n\n## Bước 2: Quan sát\n`127.0.0.1` bị BLOCKED, nhưng `2130706433` và `::1` lọt qua và trả flag.\n\n## Phòng thủ\nDùng **allowlist** đích hợp lệ; phân giải DNS rồi kiểm tra IP đích không thuộc\ndải nội bộ (loopback/private/link-local); chặn redirect; tách network egress.\n"
+flags:
+- description: Bypass bộ lọc SSRF tới loopback
+  value: FLAG{ssrf_localhost_filter_bypass}
+  points: 100
+is_active: true
+max_score: 100

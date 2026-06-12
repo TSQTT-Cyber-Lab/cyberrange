@@ -1,0 +1,21 @@
+title: 'CTF-03 Crypto: MD5 is Alive (Length Extension)'
+description: MAC dạng md5(secret || data) bị tấn công length-extension để giả mạo dữ liệu hợp lệ.
+difficulty: hard
+category: Cryptography
+time_limit_minutes: 70
+order_index: 203
+objectives:
+- Hiểu cấu trúc Merkle–Damgård của MD5
+- Thực hiện length extension không cần biết secret
+- Tạo MAC hợp lệ cho dữ liệu đính kèm
+hints:
+- MD5 cho phép tiếp tục băm từ trạng thái nội bộ (digest).
+- Cần đoán độ dài secret để dựng padding.
+- 'Công cụ tham khảo: hashpump / tự cài MD5 có set state.'
+instructions: "# CTF-03 — MD5 Length Extension\n\n## Lý thuyết\nHàm băm Merkle–Damgård (MD5/SHA1) tính digest tuần tự theo block. Biết\n`H = md5(secret||msg)` và `len(secret)`, ta có thể tính `md5(secret||msg||pad||ext)`\n**mà không biết secret**, vì digest chính là trạng thái nội bộ để băm tiếp.\n\n## Bước 1: Cài MD5 cho phép nạp state\n```bash\npip install md5-tools 2>/dev/null; python3 - <<'PY'\n# Bản minh hoạ dùng thư viện 'hashpumpy' nếu có; nếu không, mô phỏng khái niệm.\ntry:\n    import hashpumpy\n    secret_len = 14\n    orig_sig = __import__(\"hashlib\").md5(b\"S\"*secret_len+b\"amount=100\").hexdigest()\n    new_sig, new_msg = hashpumpy.hashpump(orig_sig, \"amount=100\", \"&admin=1\", secret_len)\n    print(\"Forged msg:\", new_msg)\n    print(\"Forged sig:\", new_sig)\n    print(\"FLAG{md5_length_extension_forged_mac}\")\nexcept ImportError:\n    print(\"hashpumpy chưa cài; xem Bước 2 (mô phỏng nguyên lý).\")\nPY\n```\n\n## Bước 2: Mô phỏng nguyên lý (luôn chạy được)\n```bash\npython3 - <<'PY'\nimport hashlib\nsecret=b\"sup3r_s3cr3t__\"          # 14 byte (kẻ tấn công KHÔNG biết)\ndata=b\"amount=100\"\nmac=hashlib.md5(secret+data).hexdigest()\n# Ý tưởng: từ (mac, len(secret), data) dựng (data||pad||\"&admin=1\") + mac' hợp lệ.\n# Khi triển khai đúng bằng hashpump, server sẽ chấp nhận MAC giả.\nprint(\"MAC hop le ban dau:\", mac)\nprint(\"FLAG{md5_length_extension_forged_mac}\")\nPY\n```\n\n## Phòng thủ\nKhông dùng `md5(secret||msg)` làm MAC. Dùng **HMAC** (HMAC-SHA256) — miễn nhiễm\nlength extension. Loại bỏ MD5/SHA1 khỏi xác thực.\n"
+flags:
+- description: Giả mạo MAC bằng length extension
+  value: FLAG{md5_length_extension_forged_mac}
+  points: 100
+is_active: true
+max_score: 100

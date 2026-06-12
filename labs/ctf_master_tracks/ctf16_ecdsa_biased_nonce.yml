@@ -1,0 +1,74 @@
+title: 'CTF-16 Crypto: ECDSA Biased Nonce → khôi phục khóa'
+description: Nonce k bị lệch/lặp trong ECDSA cho phép khôi phục khóa riêng từ chữ ký.
+difficulty: hard
+category: Cryptography
+time_limit_minutes: 80
+order_index: 216
+objectives:
+- Hiểu vai trò sống còn của nonce k trong ECDSA
+- Khai thác nonce lặp lại để giải khóa riêng
+- Tính d từ hai chữ ký
+hints:
+- Nếu hai chữ ký dùng cùng k thì r giống nhau.
+- k = (z1 - z2) / (s1 - s2) mod n.
+- d = (s1*k - z1) / r mod n.
+instructions: '# CTF-16 — ECDSA Biased/Repeated Nonce
+
+
+  ## Lý thuyết
+
+  ECDSA: `s = k^{-1}(z + r*d) mod n`. Nonce `k` phải ngẫu nhiên & duy nhất. Nếu
+
+  **dùng lại k** cho hai thông điệp, `r` trùng và:
+
+  `k = (z1 - z2)(s1 - s2)^{-1}`, rồi `d = (s1*k - z1) r^{-1}`. (Sony PS3 dính lỗi này.)
+
+
+  ## Khai thác (số nhỏ minh hoạ, chạy được)
+
+  ```bash
+
+  python3 - <<''PY''
+
+  n = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
+
+  d_true = 0xC0FFEE1234567890ABCDEF
+
+  k = 0x1337DEADBEEF                       # NONCE TAI SU DUNG (loi)
+
+  z1, z2 = 0x11111111, 0x22222222
+
+  r = 0x9999  # gia lap r = (kG).x mod n (cung k -> cung r)
+
+  s1 = (pow(k,-1,n)*(z1 + r*d_true)) % n
+
+  s2 = (pow(k,-1,n)*(z2 + r*d_true)) % n
+
+  # Tan cong:
+
+  k_rec = ((z1 - z2) * pow(s1 - s2, -1, n)) % n
+
+  d_rec = ((s1*k_rec - z1) * pow(r, -1, n)) % n
+
+  print("d khoi phuc ==", hex(d_rec), "| dung?", d_rec==d_true)
+
+  if d_rec==d_true: print("FLAG{ecdsa_nonce_reuse_recovers_private_key}")
+
+  PY
+
+  ```
+
+
+  ## Phòng thủ
+
+  Dùng nonce tất định RFC 6979 hoặc CSPRNG chất lượng; không bao giờ tái dùng k;
+
+  ưu tiên Ed25519 (nonce phái sinh từ hash của khóa + message).
+
+  '
+flags:
+- description: Khôi phục khóa riêng ECDSA
+  value: FLAG{ecdsa_nonce_reuse_recovers_private_key}
+  points: 100
+is_active: true
+max_score: 100

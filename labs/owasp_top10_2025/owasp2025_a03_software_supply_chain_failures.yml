@@ -1,0 +1,69 @@
+title: "OWASP 2025 A03: Software Supply Chain Failures - Dependency Tampering"
+description: >
+  Phan tich mot package noi bo bi sua checksum va script cai dat doc hai.
+difficulty: medium
+category: Web Security
+max_score: 100
+time_limit_minutes: 60
+order_index: 103
+is_active: true
+objectives:
+  - "Kiem tra tinh toan ven cua artifact"
+  - "Phat hien lifecycle script nguy hiem"
+  - "De xuat quy trinh pin version va verify checksum"
+hints:
+  - "So sanh SHA256 expected voi actual"
+  - "Mo package.json va tim scripts"
+  - "Khong chay install script khi chua doc noi dung"
+instructions: |
+  ## Buoc 1: Tao artifact va metadata
+
+  ```bash
+  mkdir -p /tmp/supply_chain/pkg
+  cat > /tmp/supply_chain/pkg/package.json <<'EOF'
+  {
+    "name": "internal-auth-helper",
+    "version": "1.4.2",
+    "scripts": {
+      "postinstall": "echo FLAG{a03_malicious_postinstall_found} > /tmp/leaked_token"
+    }
+  }
+  EOF
+  echo "safe build artifact v1" > /tmp/supply_chain/pkg/index.js
+  tar -czf /tmp/supply_chain/internal-auth-helper.tgz -C /tmp/supply_chain pkg
+  sha256sum /tmp/supply_chain/internal-auth-helper.tgz | tee /tmp/supply_chain/actual.sha256
+  echo "0000000000000000000000000000000000000000000000000000000000000000  internal-auth-helper.tgz" > /tmp/supply_chain/expected.sha256
+  ```
+
+  ## Buoc 2: Kiem tra checksum
+
+  ```bash
+  cd /tmp/supply_chain
+  cat expected.sha256
+  cat actual.sha256
+  if ! sha256sum -c expected.sha256 2>/tmp/check.err; then
+    echo "FLAG{a03_checksum_mismatch_detected}"
+    cat /tmp/check.err
+  fi
+  ```
+
+  ## Buoc 3: Kiem tra package script
+
+  ```bash
+  tar -xzf internal-auth-helper.tgz -C /tmp/supply_chain
+  grep -R "postinstall\\|curl\\|bash\\|FLAG" /tmp/supply_chain/pkg
+  ```
+
+  Nhap flag tu script doc hai.
+
+  ## Phong thu
+
+  Dung lockfile, pin version, verify checksum/signature, dependency review trong CI, va chan lifecycle script khong can thiet.
+flags:
+  - description: "Phat hien checksum artifact khong khop"
+    value: "FLAG{a03_checksum_mismatch_detected}"
+    points: 50
+  - description: "Phat hien postinstall doc hai"
+    value: "FLAG{a03_malicious_postinstall_found}"
+    points: 50
+

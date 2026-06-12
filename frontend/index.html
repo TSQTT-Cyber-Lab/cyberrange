@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CyberRange — Đăng nhập</title>
+<link href="/vendor/bootstrap.min.css" rel="stylesheet">
+<link href="/vendor/fa.min.css" rel="stylesheet">
+<style>
+  body{background:#0a0e1a;color:#e0e6f0;font-family:'Segoe UI',sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center}
+  .login-card{background:#111827;border:1px solid #1e3a5f;border-radius:16px;padding:2.5rem;width:100%;max-width:420px;box-shadow:0 0 40px rgba(0,150,255,.15)}
+  .brand{text-align:center;margin-bottom:2rem}
+  .brand-icon{font-size:3rem;color:#0ea5e9}
+  .brand h1{font-size:1.6rem;font-weight:700;color:#e0e6f0;margin:.5rem 0 .2rem}
+  .brand p{color:#64748b;font-size:.85rem}
+  .form-label{color:#94a3b8;font-size:.85rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+  .form-control{background:#1e293b;border:1px solid #334155;color:#e0e6f0;border-radius:8px}
+  .form-control:focus{background:#1e293b;border-color:#0ea5e9;color:#e0e6f0;box-shadow:0 0 0 3px rgba(14,165,233,.2)}
+  .btn-login{background:linear-gradient(135deg,#0ea5e9,#3b82f6);border:none;border-radius:8px;padding:.75rem;font-weight:600;width:100%;font-size:1rem;transition:.2s}
+  .btn-login:hover{transform:translateY(-1px);box-shadow:0 4px 20px rgba(14,165,233,.4)}
+  .alert-danger{background:#7f1d1d;border-color:#991b1b;color:#fca5a5}
+  .version{text-align:center;color:#334155;font-size:.75rem;margin-top:1.5rem}
+  .feature-badges{display:flex;gap:.5rem;justify-content:center;margin-top:1rem;flex-wrap:wrap}
+  .badge-feat{background:#1e293b;border:1px solid #334155;color:#64748b;border-radius:20px;padding:.2rem .7rem;font-size:.75rem}
+</style>
+</head>
+<body>
+<div class="login-card">
+  <div class="brand">
+    <div class="brand-icon"><i class="fa-solid fa-shield-halved"></i></div>
+    <h1>CyberRange</h1>
+    <p>Hệ thống thực hành An toàn thông tin</p>
+    <div class="feature-badges">
+      <span class="badge-feat"><i class="fa-solid fa-terminal me-1"></i>Terminal</span>
+      <span class="badge-feat"><i class="fa-solid fa-flag me-1"></i>CTF Flags</span>
+      <span class="badge-feat"><i class="fa-solid fa-chart-line me-1"></i>Tiến trình</span>
+    </div>
+  </div>
+
+  <div id="error" class="alert alert-danger d-none mb-3" role="alert"></div>
+
+  <form id="loginForm">
+    <div class="mb-3">
+      <label class="form-label">Tên đăng nhập</label>
+      <div class="input-group">
+        <span class="input-group-text" style="background:#1e293b;border-color:#334155;color:#64748b">
+          <i class="fa-solid fa-user"></i>
+        </span>
+        <input type="text" class="form-control" id="username" placeholder="student01" required autofocus>
+      </div>
+    </div>
+    <div class="mb-4">
+      <label class="form-label">Mật khẩu</label>
+      <div class="input-group">
+        <span class="input-group-text" style="background:#1e293b;border-color:#334155;color:#64748b">
+          <i class="fa-solid fa-lock"></i>
+        </span>
+        <input type="password" class="form-control" id="password" placeholder="••••••" required>
+      </div>
+    </div>
+    <button type="submit" class="btn btn-login text-white" id="submitBtn">
+      <span id="btnText"><i class="fa-solid fa-right-to-bracket me-2"></i>Đăng nhập</span>
+      <span id="btnSpinner" class="d-none">
+        <span class="spinner-border spinner-border-sm me-2"></span>Đang xử lý...
+      </span>
+    </button>
+  </form>
+  <div class="version">TBD University CyberRange v1.0 — An toàn thông tin</div>
+</div>
+
+<script>
+const API = '';
+
+document.getElementById('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const err = document.getElementById('error');
+  const btnText = document.getElementById('btnText');
+  const btnSpinner = document.getElementById('btnSpinner');
+
+  err.classList.add('d-none');
+  btnText.classList.add('d-none');
+  btnSpinner.classList.remove('d-none');
+
+  try {
+    const res = await fetch(`${API}/api/auth/login`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        username: document.getElementById('username').value.trim(),
+        password: document.getElementById('password').value,
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      err.textContent = data.detail || 'Đăng nhập thất bại';
+      err.classList.remove('d-none');
+      return;
+    }
+    localStorage.setItem('token', data.access_token);
+    localStorage.setItem('role', data.role);
+    localStorage.setItem('full_name', data.full_name);
+    localStorage.setItem('username', data.username);
+    window.location.href = data.role === 'instructor' ? '/instructor.html' : '/student.html';
+  } catch (ex) {
+    err.textContent = 'Không thể kết nối đến server';
+    err.classList.remove('d-none');
+  } finally {
+    btnText.classList.remove('d-none');
+    btnSpinner.classList.add('d-none');
+  }
+});
+
+// redirect if already logged in
+const token = localStorage.getItem('token');
+const role = localStorage.getItem('role');
+if (token) {
+  window.location.href = role === 'instructor' ? '/instructor.html' : '/student.html';
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+title: "OWASP 2025 A01: Broken Access Control - IDOR"
+description: >
+  Khai thac loi IDOR khi API chi kiem tra id tai nguyen ma khong rang buoc chu so huu.
+difficulty: easy
+category: Web Security
+max_score: 100
+time_limit_minutes: 45
+order_index: 101
+is_active: true
+objectives:
+  - "Nhan dien Broken Access Control va IDOR"
+  - "Doc du lieu cua user khac bang tham so id"
+  - "De xuat cach fix bang owner check"
+hints:
+  - "So sanh ket qua voi id=1001 va id=1002"
+  - "Loi nam o viec ham get_invoice khong kiem tra owner"
+  - "Ban can tim flag trong invoice cua user khac"
+instructions: |
+  ## Boi canh
+
+  API hoa don cho phep user doc invoice theo `invoice_id`. Ung dung dang thieu buoc kiem tra invoice co thuoc ve user hien tai hay khong.
+
+  ## Buoc 1: Tao demo API loi
+
+  ```bash
+  cat > /tmp/idor_lab.py <<'PY'
+  invoices = {
+      "1001": {"owner": "alice", "total": 120, "flag": "FLAG{a01_idor_read_foreign_invoice}"},
+      "1002": {"owner": "bob", "total": 75, "flag": "FLAG{a01_owner_check_required}"},
+  }
+  current_user = "bob"
+
+  def get_invoice(invoice_id):
+      # VULN: chi lookup theo id, khong kiem tra owner
+      return invoices.get(invoice_id)
+
+  for invoice_id in ["1002", "1001"]:
+      print("Request /api/invoices/" + invoice_id, "as", current_user)
+      print(get_invoice(invoice_id))
+  PY
+  python3 /tmp/idor_lab.py
+  ```
+
+  ## Buoc 2: Xac dinh loi
+
+  Bob chi nen doc duoc invoice `1002`, nhung van doc duoc invoice `1001` cua Alice. Lay flag dau tien trong ket qua.
+
+  ## Buoc 3: Viet ban fix
+
+  ```bash
+  python3 - <<'PY'
+  invoices = {
+      "1001": {"owner": "alice", "total": 120},
+      "1002": {"owner": "bob", "total": 75},
+  }
+  current_user = "bob"
+  def get_invoice_safe(invoice_id):
+      invoice = invoices.get(invoice_id)
+      if not invoice or invoice["owner"] != current_user:
+          return "403 Forbidden"
+      return invoice
+  print(get_invoice_safe("1001"))
+  print("FLAG{a01_owner_check_required}")
+  PY
+  ```
+
+  ## Phong thu
+
+  Kiem tra quyen tren server cho moi request, dung deny-by-default, va test authorization theo tung object.
+flags:
+  - description: "Doc duoc invoice cua user khac qua IDOR"
+    value: "FLAG{a01_idor_read_foreign_invoice}"
+    points: 50
+  - description: "Xac nhan fix can owner check"
+    value: "FLAG{a01_owner_check_required}"
+    points: 50
+

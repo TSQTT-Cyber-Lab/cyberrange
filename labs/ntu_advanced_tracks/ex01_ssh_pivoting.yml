@@ -1,0 +1,79 @@
+title: "NTU Mở rộng EX1: SSH Pivoting & Firewall Bypass (Tunneling)"
+description: "Vượt firewall tới DB server bị chặn bằng SSH forward (-L) và remote (-R) tunnel qua máy trung gian."
+difficulty: hard
+category: Post-Exploitation
+max_score: 100
+time_limit_minutes: 60
+order_index: 31
+is_active: true
+
+objectives:
+  - "Hiểu local forward (-L) và remote reverse (-R) tunnel"
+  - "Thiết lập chuỗi pivot tới dịch vụ chỉ truy cập nội bộ"
+  - "Xác minh kết nối tới DB qua tunnel"
+
+hints:
+  - "ssh -L lport:dst:dport user@jump  → mở cổng cục bộ tại máy bạn"
+  - "ssh -R rport:dst:dport user@jump  → mở cổng tại máy jump trỏ về mạng nội bộ"
+  - "Khi chỉ máy trung gian (DBA PC) ra được DB, dùng remote tunnel từ chính nó"
+
+instructions: |
+  # EX1 — SSH Pivoting & Firewall Bypass
+
+  ## Bối cảnh (từ thao trường NTU)
+  DB server `10.0.2.5:3306` bị firewall chặn truy cập trực tiếp. Bạn chỉ có SSH tới
+  máy trung gian (Kali `192.168.56.111` hoặc DBA PC `10.0.2.6`). Mục tiêu: dựng tunnel
+  để chạm tới MariaDB. Lab mô phỏng topology bằng Python, không cần nhiều VM.
+
+  ## Bước 1: Khởi tạo mô phỏng topology + firewall
+  ```bash
+  cat > /tmp/topo.py <<'PY'
+  # Firewall: máy bạn (you) KHÔNG tới được db trực tiếp; chỉ jump/dba tới được db.
+  REACH = {("you","jump"),("you","dba"),("jump","db"),("dba","db")}
+  def can_reach(a,b): return (a,b) in REACH
+  PY
+  echo "Khoi tao xong. Truc tiep you->db?"
+  python3 -c "import sys;sys.path.insert(0,'/tmp');import topo;print(topo.can_reach('you','db'))"
+  ```
+  Kết quả `False` → cần pivot.
+
+  ## Bước 2: Forward tunnel qua jump (Kali)
+  Lệnh thực tế trên máy bạn:
+  ```
+  ssh -L 3306:10.0.2.5:3306 root@192.168.56.111
+  ```
+  Kiểm chứng tunnel hợp lệ (you→jump→db):
+  ```bash
+  python3 - <<'PY'
+  import sys;sys.path.insert(0,'/tmp');import topo
+  ok = topo.can_reach("you","jump") and topo.can_reach("jump","db")
+  print("forward via jump:", ok)
+  if ok: print("FLAG{ex01_forward_tunnel_established}")
+  PY
+  ```
+
+  ## Bước 3: Remote tunnel qua DBA PC (khi chỉ DBA PC ra được DB)
+  Lệnh thực tế: trên DBA PC `plink -R 8000:10.0.2.5:3306 root@192.168.56.111`,
+  rồi trên máy bạn `ssh -L 3306:localhost:8000 root@192.168.56.111`.
+  Kiểm chứng chuỗi pivot:
+  ```bash
+  python3 - <<'PY'
+  import sys;sys.path.insert(0,'/tmp');import topo
+  chain = topo.can_reach("dba","db") and topo.can_reach("you","jump")
+  print("remote pivot via dba:", chain)
+  if chain: print("FLAG{ex01_remote_tunnel_pivot_success}")
+  PY
+  ```
+
+  ## Phòng thủ
+  - Chặn SSH ra ngoài từ máy nội bộ; egress filtering; phát hiện reverse tunnel.
+  - Giám sát cổng lắng nghe bất thường trên jump host; bastion có audit.
+  - Map ATT&CK: T1572 (Protocol Tunneling), T1090 (Proxy), T1021.004 (SSH).
+
+flags:
+  - description: "Thiết lập forward tunnel tới DB"
+    value: "FLAG{ex01_forward_tunnel_established}"
+    points: 50
+  - description: "Pivot thành công qua remote tunnel"
+    value: "FLAG{ex01_remote_tunnel_pivot_success}"
+    points: 50

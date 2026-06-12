@@ -1,0 +1,112 @@
+# ============================================================
+# CYBERRANGE — TEMPLATE BÀI LAB
+# Sao chép file này, đổi tên (vd: lab_web_sqli.yml) rồi điền
+# ============================================================
+
+# ── Thông tin cơ bản ─────────────────────────────────────────
+title: "Tên bài lab hiển thị cho sinh viên"
+
+description: >
+  Mô tả ngắn 1-2 câu hiển thị trên card bài lab.
+  Sinh viên đọc trước khi bắt đầu.
+
+difficulty: medium          # easy | medium | hard
+category: Reconnaissance    # Xem danh mục đầy đủ ở cuối file
+
+max_score: 100              # Tổng điểm tối đa
+time_limit_minutes: 60      # Giới hạn thời gian (phút)
+order_index: 10             # Thứ tự hiển thị (số nhỏ hơn → hiển thị trước)
+is_active: true             # true = sinh viên thấy | false = ẩn
+
+
+# ── Mục tiêu học tập ─────────────────────────────────────────
+# Hiển thị dạng checklist trong tab "Hướng dẫn"
+objectives:
+  - "Mục tiêu 1: Sinh viên sẽ học được gì"
+  - "Mục tiêu 2: Kỹ năng cụ thể cần đạt"
+  - "Mục tiêu 3: ..."
+
+
+# ── Gợi ý (ẩn, sinh viên tự mở) ─────────────────────────────
+hints:
+  - "Gợi ý 1: Thử dùng công cụ X với tham số Y"
+  - "Gợi ý 2: Xem tài liệu tại https://..."
+  - "Gợi ý 3: ..."
+
+
+# ── Hướng dẫn chi tiết (Markdown) ────────────────────────────
+# Hỗ trợ: ## Tiêu đề, **đậm**, `code inline`, ```code block```
+instructions: |
+  ## Giới thiệu
+
+  Mô tả bài lab, bối cảnh tấn công/phòng thủ.
+
+  ## Môi trường lab
+
+  - **Target IP:** Xem trong terminal (`ip route` hoặc do giảng viên cung cấp)
+  - **Công cụ cần dùng:** nmap, netcat, ...
+
+  ## Bước 1: Tiêu đề bước
+
+  Hướng dẫn chi tiết bước 1.
+
+  ```bash
+  # Lệnh mẫu
+  nmap -sV -p 1-1000 <TARGET_IP>
+  ```
+
+  Giải thích kết quả mong đợi.
+
+  ## Bước 2: Tiêu đề bước
+
+  Hướng dẫn chi tiết bước 2.
+
+  ```bash
+  lệnh_tiếp_theo
+  ```
+
+  ## Lấy Flag
+
+  Sau khi hoàn thành, chạy lệnh sau để lấy flag:
+
+  ```bash
+  cat /root/flag.txt
+  ```
+
+  Nhập flag vào ô **Nhập flag** ở panel bên trái.
+
+  ## Tổng kết
+
+  Những gì đã học được trong bài này.
+
+
+# ── Flags (đáp án chấm điểm) ─────────────────────────────────
+# Mỗi flag là 1 milestone. Sinh viên nhập đúng → được điểm.
+# Tổng points của các flag nên bằng max_score ở trên.
+flags:
+  - description: "Flag 1: Hoàn thành bước 1"
+    value: "FLAG{buoc_1_hoan_thanh}"
+    points: 30
+
+  - description: "Flag 2: Hoàn thành bước 2"
+    value: "FLAG{buoc_2_thanh_cong}"
+    points: 30
+
+  - description: "Flag 3: Hoàn thành toàn bộ"
+    value: "FLAG{lab_complete_abcd1234}"
+    points: 40
+
+
+# ============================================================
+# DANH MỤC HỢP LỆ (category):
+#   Reconnaissance
+#   Scanning & Enumeration
+#   Exploitation
+#   Post-Exploitation
+#   Privilege Escalation
+#   Password Cracking
+#   Network Analysis
+#   Web Security
+#   Forensics
+#   Cryptography
+# ============================================================

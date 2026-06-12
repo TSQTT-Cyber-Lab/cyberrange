@@ -1,0 +1,21 @@
+title: 'CTF-05 Crypto: One-Time-Pad Revenge (key reuse)'
+description: OTP dùng lại key cho nhiều bản mã (many-time pad) làm lộ plaintext qua phân tích XOR.
+difficulty: hard
+category: Cryptography
+time_limit_minutes: 60
+order_index: 205
+objectives:
+- Hiểu vì sao OTP chỉ an toàn khi key dùng đúng 1 lần
+- Khai thác c1 XOR c2 = m1 XOR m2
+- Khôi phục keystream và plaintext
+hints:
+- XOR hai ciphertext loại bỏ keystream.
+- Tấn công bằng 'crib dragging' với từ phổ biến (vd ' the ').
+- Khôi phục từng byte key qua nhiều bản mã.
+instructions: "# CTF-05 — One-Time-Pad Revenge\n\n## Lý thuyết\nOTP: `c = m XOR k`. An toàn tuyệt đối **chỉ khi** `k` ngẫu nhiên, dài bằng `m`,\nvà dùng **một lần**. Tái sử dụng `k`: `c1 XOR c2 = m1 XOR m2` — không còn key,\nchỉ còn quan hệ giữa hai plaintext → giải được.\n\n## Khai thác (key reuse với keystream cố định)\n```bash\npython3 - <<'PY'\nimport os\nkey = os.urandom(40)\nmsgs = [b\"the secret meeting is at midnight today!\",\n        b\"please bring the documents to the office\",\n        b\"FLAG{otp_key_reuse_breaks_everything_x}\"]\ncts = [bytes(a^b for a,b in zip(m,key)) for m in msgs]   # CUNG mot key\n# Kẻ tấn công đoán plaintext bản 1 (đã biết qua kênh khác) -> suy keystream:\nknown = b\"the secret meeting is at midnight today!\"\nks = bytes(a^b for a,b in zip(cts[0], known))\nrecovered = bytes(a^b for a,b in zip(cts[2], ks))\nprint(recovered.decode())\nPY\n```\n\n## Phòng thủ\nKhông bao giờ tái dùng keystream. Dùng nonce ngẫu nhiên/đếm tăng cho stream cipher\n(ChaCha20, AES-CTR) — mỗi nonce một lần. Ưu tiên AEAD (AES-GCM/ChaCha20-Poly1305).\n"
+flags:
+- description: Khôi phục plaintext từ many-time pad
+  value: FLAG{otp_key_reuse_breaks_everything_x}
+  points: 100
+is_active: true
+max_score: 100

@@ -1,0 +1,74 @@
+title: "NTU Mở rộng EX2: Đánh giá phơi nhiễm SMBv1 / MS17-010 (EternalBlue)"
+description: "Quét và phân tích dấu hiệu SMBv1 và lỗ hổng MS17-010, nhận diện chữ ký khai thác EternalBlue trong log."
+difficulty: medium
+category: Scanning & Enumeration
+max_score: 100
+time_limit_minutes: 50
+order_index: 32
+is_active: true
+
+objectives:
+  - "Phát hiện host bật SMBv1 và lỗ hổng MS17-010"
+  - "Đọc kết quả nmap smb-vuln và xác định host VULNERABLE"
+  - "Nhận diện chữ ký khai thác EternalBlue trong log mạng"
+
+hints:
+  - "nmap -p445 --script smb-vuln-ms17-010 <target>"
+  - "Trạng thái 'VULNERABLE' trong output là dấu hiệu chính"
+  - "EternalBlue lạm dụng giao dịch SMB Trans2/PeekNamedPipe bất thường"
+
+instructions: |
+  # EX2 — SMBv1 / MS17-010 Exposure Assessment
+
+  ## Bối cảnh (từ NTU Week1-12)
+  Vulnerable PC Win7 `10.0.2.7` bật SMBv1 và dính MS17-010 (EternalBlue). Bạn đánh giá
+  phơi nhiễm và phát hiện dấu hiệu khai thác. Lab dùng output/log mô phỏng.
+
+  ## Bước 1: Tạo kết quả quét nmap mô phỏng
+  ```bash
+  cat > /tmp/smb_scan.txt <<'EOF'
+  Nmap scan report for 10.0.2.6
+  445/tcp open microsoft-ds
+  Host script results:
+  | smb-protocols: dialects: NT LM 0.12 (SMBv1), 2.0.2, 2.1
+  | smb-vuln-ms17-010: NOT VULNERABLE (patched)
+  Nmap scan report for 10.0.2.7
+  445/tcp open microsoft-ds
+  Host script results:
+  | smb-protocols: dialects: NT LM 0.12 (SMBv1)
+  | smb-vuln-ms17-010:
+  |   VULNERABLE: Remote Code Execution (CVE-2017-0143)
+  |   Risk factor: HIGH
+  EOF
+  cat /tmp/smb_scan.txt
+  ```
+
+  ## Bước 2: Xác định host VULNERABLE
+  ```bash
+  awk '/Nmap scan report/{h=$NF} /VULNERABLE: Remote Code Execution/{print "VULN host:",h}' /tmp/smb_scan.txt
+  grep -q 'VULNERABLE: Remote Code Execution (CVE-2017-0143)' /tmp/smb_scan.txt && echo FLAG{ex02_smbv1_eternalblue_exposed}
+  ```
+
+  ## Bước 3: Nhận diện chữ ký khai thác trong log SMB
+  ```bash
+  cat > /tmp/smb_traffic.log <<'EOF'
+  src=10.0.2.4 dst=10.0.2.7 smb=Negotiate dialect=NT_LM_0.12
+  src=10.0.2.4 dst=10.0.2.7 smb=Trans2 sub=SESSION_SETUP status=STATUS_NOT_IMPLEMENTED
+  src=10.0.2.4 dst=10.0.2.7 smb=PeekNamedPipe anomalies=multiple status=overflow
+  src=10.0.2.4 dst=10.0.2.7 smb=Trans2 sub=0x000e flood=true
+  EOF
+  grep -Eiq 'PeekNamedPipe.*overflow|Trans2.*flood=true' /tmp/smb_traffic.log && echo FLAG{ex02_eternalblue_exploit_signature}
+  ```
+
+  ## Phòng thủ
+  - Tắt SMBv1, vá MS17-010; chặn 445 từ ngoài; bật host firewall.
+  - IDS rule cho PeekNamedPipe/Trans2 bất thường (ET EternalBlue sigs).
+  - Map ATT&CK: T1210 (Exploit Remote Services), T1190.
+
+flags:
+  - description: "Phát hiện host phơi nhiễm MS17-010"
+    value: "FLAG{ex02_smbv1_eternalblue_exposed}"
+    points: 50
+  - description: "Nhận diện chữ ký khai thác EternalBlue"
+    value: "FLAG{ex02_eternalblue_exploit_signature}"
+    points: 50

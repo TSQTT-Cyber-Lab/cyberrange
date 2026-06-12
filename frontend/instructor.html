@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CyberRange — Quản trị</title>
+<link href="/vendor/bootstrap.min.css" rel="stylesheet">
+<link href="/vendor/fa.min.css" rel="stylesheet">
+<script src="/vendor/chart.umd.min.js"></script>
+<style>
+  :root{--bg:#0a0e1a;--card:#121a2e;--border:#24304d;--text:#eef2fb;--muted:#8b9bbd;--accent:#38bdf8;
+        --c-blue:#38bdf8;--c-green:#34d399;--c-amber:#fbbf24;--c-violet:#a78bfa;--c-pink:#f472b6;--c-red:#fb7185}
+  body{background:radial-gradient(1200px 600px at 80% -10%,#16223d 0%,var(--bg) 55%) fixed,var(--bg);color:var(--text);font-family:'Segoe UI',sans-serif}
+  .sidebar{width:220px;min-height:100vh;background:linear-gradient(180deg,#101a30,#0b1322);border-right:1px solid var(--border);position:fixed;left:0;top:0;z-index:100;display:flex;flex-direction:column}
+  .sidebar-brand{padding:1.25rem 1rem;border-bottom:1px solid var(--border);font-weight:700;font-size:.95rem;
+        background:linear-gradient(90deg,#38bdf8,#a78bfa);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .nav-item{padding:.55rem 1rem;display:flex;align-items:center;gap:.75rem;cursor:pointer;color:var(--muted);font-size:.85rem;transition:.15s;border-left:3px solid transparent}
+  .nav-item:hover,.nav-item.active{color:var(--text);background:linear-gradient(90deg,rgba(56,189,248,.16),transparent);border-left-color:var(--accent)}
+  .main-content{margin-left:220px;padding:1.5rem}
+  .page{display:none}.page.active{display:block}
+  .stat-card{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1.25rem;
+        box-shadow:0 6px 20px rgba(0,0,0,.25);transition:transform .15s,box-shadow .15s}
+  .stat-card:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(0,0,0,.4)}
+  .stat-card.kpi::before{content:"";position:absolute;inset:0 auto 0 0;width:5px;border-radius:14px 0 0 14px;background:var(--kpi,var(--accent))}
+  .stat-card.kpi::after{content:"";position:absolute;width:130px;height:130px;right:-40px;top:-50px;border-radius:50%;
+        background:radial-gradient(circle,var(--kpi,var(--accent)) 0%,transparent 70%);opacity:.18}
+  .kpi-blue{--kpi:var(--c-blue)}.kpi-green{--kpi:var(--c-green)}.kpi-amber{--kpi:var(--c-amber)}.kpi-violet{--kpi:var(--c-violet)}
+  .stat-num{font-size:1.9rem;font-weight:800;letter-spacing:-.02em}
+  .table-dark-custom{--bs-table-bg:#111827;--bs-table-border-color:#1e3a5f;--bs-table-striped-bg:#0d1525;color:var(--text)}
+  .table-dark-custom thead th{background:#0d1525;border-color:#1e3a5f;color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.05em}
+  .badge-easy{background:rgba(52,211,153,.16);color:#34d399;border:1px solid rgba(52,211,153,.4)}
+  .badge-medium{background:rgba(251,191,36,.16);color:#fbbf24;border:1px solid rgba(251,191,36,.4)}
+  .badge-hard{background:rgba(251,113,133,.16);color:#fb7185;border:1px solid rgba(251,113,133,.4)}
+  .badge-diff{border-radius:20px;padding:.15rem .6rem;font-size:.75rem;font-weight:600}
+  .modal-dark .modal-content{background:#111827;border:1px solid var(--border);color:var(--text)}
+  .modal-dark .modal-header{border-bottom:1px solid var(--border)}
+  .modal-dark .modal-footer{border-top:1px solid var(--border)}
+  .form-dark .form-control,.form-dark .form-select,.form-dark textarea{background:#1e293b;border:1px solid var(--border);color:var(--text);border-radius:8px}
+  .form-dark .form-control:focus,.form-dark .form-select:focus,.form-dark textarea:focus{background:#1e293b;border-color:var(--accent);color:var(--text);box-shadow:0 0 0 3px rgba(14,165,233,.15)}
+  .form-dark label{color:#94a3b8;font-size:.8rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+  .flag-row{background:#0a0e1a;border:1px solid var(--border);border-radius:8px;padding:.6rem .75rem;margin-bottom:.4rem;display:flex;gap:.5rem;align-items:center}
+  .progress-cell{width:120px}
+  .prog-mini{height:5px;background:#1e293b;border-radius:3px;overflow:hidden}
+  .prog-fill{height:100%;background:linear-gradient(90deg,#38bdf8,#a78bfa,#34d399);border-radius:3px}
+  .avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#38bdf8,#a78bfa);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:.85rem;color:#0a0e1a}
+  @media(max-width:768px){.sidebar{width:100%;min-height:auto;position:relative}.main-content{margin-left:0}}
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <div class="sidebar-brand"><i class="fa-solid fa-shield-halved me-2"></i>CyberRange<br><small style="font-size:.7rem;color:var(--muted);font-weight:400">Instructor Panel</small></div>
+  <div class="mt-2">
+    <div class="nav-item active" onclick="showPage('dashboard',this)"><i class="fa-solid fa-gauge-high"></i>Dashboard</div>
+    <div class="nav-item" onclick="showPage('labs',this)"><i class="fa-solid fa-flask"></i>Bài Lab</div>
+    <div class="nav-item" onclick="showPage('students',this)"><i class="fa-solid fa-users"></i>Sinh viên</div>
+    <div class="nav-item" onclick="showPage('addUser',this)"><i class="fa-solid fa-user-plus"></i>Thêm tài khoản</div>
+  </div>
+  <div class="mt-auto p-3 border-top" style="border-color:var(--border)!important">
+    <div class="small text-muted mb-2" id="sidebarName"></div>
+    <button class="btn btn-sm btn-outline-secondary w-100" onclick="logout()">Đăng xuất</button>
+  </div>
+</div>
+
+<!-- Main -->
+<div class="main-content">
+
+  <!-- ── Dashboard ─────────────────────────────────────────────────────── -->
+  <div class="page active" id="page-dashboard">
+    <h4 class="mb-4">Dashboard</h4>
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-md-3"><div class="stat-card kpi kpi-blue"><div class="stat-num" style="color:var(--c-blue)" id="d-labs">–</div><div class="small text-muted">Bài lab</div></div></div>
+      <div class="col-6 col-md-3"><div class="stat-card kpi kpi-green"><div class="stat-num" style="color:var(--c-green)" id="d-students">–</div><div class="small text-muted">Sinh viên</div></div></div>
+      <div class="col-6 col-md-3"><div class="stat-card kpi kpi-amber"><div class="stat-num" style="color:var(--c-amber)" id="d-attempts">–</div><div class="small text-muted">Lượt làm</div></div></div>
+      <div class="col-6 col-md-3"><div class="stat-card kpi kpi-violet"><div class="stat-num" style="color:var(--c-violet)" id="d-rate">–%</div><div class="small text-muted">Tỷ lệ hoàn thành</div></div></div>
+    </div>
+    <div class="row g-3">
+      <div class="col-md-6"><div class="stat-card"><canvas id="chartDiff" height="220"></canvas></div></div>
+      <div class="col-md-6"><div class="stat-card"><canvas id="chartStatus" height="220"></canvas></div></div>
+    </div>
+  </div>
+
+  <!-- ── Labs ──────────────────────────────────────────────────────────── -->
+  <div class="page" id="page-labs">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <h4 class="mb-0">Quản lý bài Lab</h4>
+      <button class="btn btn-primary btn-sm" onclick="openLabModal()">
+        <i class="fa-solid fa-plus me-1"></i>Tạo Lab mới
+      </button>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-dark-custom table-hover align-middle">
+        <thead><tr>
+          <th>#</th><th>Tiêu đề</th><th>Độ khó</th><th>Danh mục</th>
+          <th>Flags</th><th>Điểm tối đa</th><th>Trạng thái</th><th>Thao tác</th>
+        </tr></thead>
+        <tbody id="labsTable"><tr><td colspan="8" class="text-center text-muted py-4">Đang tải...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── Students ──────────────────────────────────────────────────────── -->
+  <div class="page" id="page-students">
+    <h4 class="mb-4">Tiến trình Sinh viên</h4>
+    <div class="table-responsive">
+      <table class="table table-dark-custom table-hover align-middle">
+        <thead><tr>
+          <th>Sinh viên</th><th>MSSV</th><th>Đã làm</th>
+          <th>Hoàn thành</th><th>Điểm cao nhất</th><th>Trạng thái</th><th>Thao tác</th>
+        </tr></thead>
+        <tbody id="studentsTable"><tr><td colspan="7" class="text-center text-muted py-4">Đang tải...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── Add User ──────────────────────────────────────────────────────── -->
+  <div class="page" id="page-addUser">
+    <div style="max-width:500px">
+      <h4 class="mb-4">Thêm tài khoản</h4>
+      <div id="addUserMsg"></div>
+      <form id="addUserForm" class="form-dark">
+        <div class="mb-3"><label class="form-label">Họ tên</label>
+          <input type="text" class="form-control" id="u-fullname" placeholder="Nguyễn Văn A"></div>
+        <div class="mb-3"><label class="form-label">MSSV / Mã nhân viên</label>
+          <input type="text" class="form-control" id="u-studentid" placeholder="20XXXX"></div>
+        <div class="mb-3"><label class="form-label">Tên đăng nhập</label>
+          <input type="text" class="form-control" id="u-username" placeholder="student01" required></div>
+        <div class="mb-3"><label class="form-label">Mật khẩu</label>
+          <input type="password" class="form-control" id="u-password" placeholder="••••••" required></div>
+        <div class="mb-4"><label class="form-label">Vai trò</label>
+          <select class="form-select" id="u-role">
+            <option value="student">Sinh viên</option>
+            <option value="instructor">Giảng viên</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary">
+          <i class="fa-solid fa-user-plus me-2"></i>Tạo tài khoản
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Lab Modal -->
+<div class="modal fade modal-dark" id="labModal" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content form-dark">
+      <div class="modal-header">
+        <h5 class="modal-title" id="labModalTitle">Tạo bài Lab mới</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="f-labId">
+        <div class="row g-3">
+          <div class="col-12"><label class="form-label">Tiêu đề *</label>
+            <input type="text" class="form-control" id="f-title" required></div>
+          <div class="col-md-4"><label class="form-label">Độ khó</label>
+            <select class="form-select" id="f-difficulty">
+              <option value="easy">Dễ</option>
+              <option value="medium" selected>TB</option>
+              <option value="hard">Khó</option>
+            </select></div>
+          <div class="col-md-4"><label class="form-label">Danh mục</label>
+            <select class="form-select" id="f-category">
+              <option>Reconnaissance</option>
+              <option>Scanning & Enumeration</option>
+              <option>Exploitation</option>
+              <option>Post-Exploitation</option>
+              <option>Privilege Escalation</option>
+              <option>Password Cracking</option>
+              <option>Network Analysis</option>
+              <option>Web Security</option>
+              <option>Forensics</option>
+              <option>Cryptography</option>
+              <option>Reverse Engineering</option>
+              <option>Binary Exploitation</option>
+            </select></div>
+          <div class="col-md-2"><label class="form-label">Điểm tối đa</label>
+            <input type="number" class="form-control" id="f-maxscore" value="100"></div>
+          <div class="col-md-2"><label class="form-label">Thời gian (phút)</label>
+            <input type="number" class="form-control" id="f-timelimit" value="60"></div>
+          <div class="col-md-2"><label class="form-label">Thứ tự</label>
+            <input type="number" class="form-control" id="f-order" value="0"></div>
+          <div class="col-md-2 d-flex align-items-end pb-1">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="f-active" checked>
+              <label class="form-check-label form-label mb-0" for="f-active">Kích hoạt</label>
+            </div>
+          </div>
+          <div class="col-12"><label class="form-label">Mô tả ngắn</label>
+            <input type="text" class="form-control" id="f-desc" placeholder="Mô tả ngắn hiển thị trên card lab"></div>
+          <div class="col-12"><label class="form-label">Mục tiêu (mỗi dòng 1 mục tiêu)</label>
+            <textarea class="form-control" id="f-objectives" rows="3" placeholder="Thực hiện quét cổng với nmap&#10;Tìm hiểu dịch vụ đang chạy"></textarea></div>
+          <div class="col-12"><label class="form-label">Hướng dẫn chi tiết (Markdown)</label>
+            <textarea class="form-control" id="f-instructions" rows="10" placeholder="## Bước 1: Quét mạng&#10;&#10;Sử dụng lệnh sau để quét...&#10;&#10;```&#10;nmap -sV 192.168.1.0/24&#10;```"></textarea></div>
+          <div class="col-12"><label class="form-label">Gợi ý (mỗi dòng 1 gợi ý)</label>
+            <textarea class="form-control" id="f-hints" rows="3" placeholder="Thử dùng nmap với tham số -A&#10;Xem các port phổ biến 80, 443, 22"></textarea></div>
+          <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <label class="form-label mb-0">Flags (đáp án)</label>
+              <button type="button" class="btn btn-sm btn-outline-success" onclick="addFlagRow()">
+                <i class="fa-solid fa-plus me-1"></i>Thêm flag
+              </button>
+            </div>
+            <div id="flagsContainer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+        <button type="button" class="btn btn-primary" onclick="saveLab()">
+          <i class="fa-solid fa-floppy-disk me-1"></i>Lưu
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Student Detail Modal -->
+<div class="modal fade modal-dark" id="studentModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="studentModalTitle">Chi tiết sinh viên</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="table-responsive">
+          <table class="table table-dark-custom align-middle">
+            <thead><tr><th>Lab</th><th>Độ khó</th><th>Trạng thái</th><th>Điểm</th><th>Đánh giá</th><th>Bắt đầu</th><th></th></tr></thead>
+            <tbody id="studentAttemptsTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Attempt Detail + Evaluation Modal -->
+<div class="modal fade modal-dark" id="attemptModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content form-dark">
+      <div class="modal-header">
+        <h5 class="modal-title" id="attemptModalTitle">Chi tiết lượt làm bài</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="ev-attemptId">
+        <div id="attemptSummary" class="mb-3"></div>
+        <h6 class="text-muted small text-uppercase mb-2"><i class="fa-solid fa-timeline me-1"></i>Nhật ký tiến trình</h6>
+        <div id="attemptTimeline" class="mb-4"></div>
+        <h6 class="text-muted small text-uppercase mb-2"><i class="fa-solid fa-star me-1"></i>Đánh giá của giảng viên</h6>
+        <div class="row g-2 align-items-end">
+          <div class="col-4">
+            <label class="form-label">Điểm (0–100)</label>
+            <input type="number" min="0" max="100" class="form-control" id="ev-grade" placeholder="vd 85">
+          </div>
+          <div class="col-8">
+            <label class="form-label">Nhận xét</label>
+            <input type="text" class="form-control" id="ev-feedback" placeholder="Nhận xét cho sinh viên...">
+          </div>
+        </div>
+        <div id="evalMsg" class="mt-2 small"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+        <button type="button" class="btn btn-primary" onclick="saveEvaluation()">
+          <i class="fa-solid fa-floppy-disk me-1"></i>Lưu đánh giá
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/vendor/bootstrap.bundle.min.js"></script>
+<script>
+const API = '';
+const token = localStorage.getItem('token');
+if (!token || localStorage.getItem('role') !== 'instructor') location.href = '/';
+document.getElementById('sidebarName').textContent = localStorage.getItem('full_name') || localStorage.getItem('username');
+
+let allLabs = [], allStudents = [];
+let chartDiffInstance = null, chartStatusInstance = null;
+const labModal = new bootstrap.Modal(document.getElementById('labModal'));
+const studentModal = new bootstrap.Modal(document.getElementById('studentModal'));
+const attemptModal = new bootstrap.Modal(document.getElementById('attemptModal'));
+
+async function apiFetch(url, opts={}) {
+  const res = await fetch(API + url, {
+    headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
+    ...opts
+  });
+  if (res.status === 401) { localStorage.clear(); location.href = '/'; }
+  return res;
+}
+function logout() { localStorage.clear(); location.href = '/'; }
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+
+function arg(value) {
+  return encodeURIComponent(String(value ?? ''));
+}
+
+function showPage(name, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  el.classList.add('active');
+  if (name === 'labs') loadLabs();
+  if (name === 'students') loadStudents();
+}
+
+// ── Dashboard ───────────────────────────────────────────────────────────────
+async function loadDashboard() {
+  const [labsRes, studRes] = await Promise.all([
+    apiFetch('/api/labs'), apiFetch('/api/instructor/students')
+  ]);
+  allLabs = await labsRes.json();
+  allStudents = await studRes.json();
+
+  document.getElementById('d-labs').textContent = allLabs.length;
+  document.getElementById('d-students').textContent = allStudents.length;
+  const totalAttempts = allStudents.reduce((s,u) => s + u.labs_attempted, 0);
+  const completed     = allStudents.reduce((s,u) => s + u.labs_completed, 0);
+  document.getElementById('d-attempts').textContent = totalAttempts;
+  document.getElementById('d-rate').textContent =
+    totalAttempts ? Math.round(completed/totalAttempts*100)+'%' : '0%';
+
+  // Chart: by difficulty
+  const diffCount = {easy:0, medium:0, hard:0};
+  allLabs.forEach(l => diffCount[l.difficulty] = (diffCount[l.difficulty]||0)+1);
+  if (chartDiffInstance) chartDiffInstance.destroy();
+  chartDiffInstance = new Chart(document.getElementById('chartDiff'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Dễ','TB','Khó'],
+      datasets: [{data: [diffCount.easy,diffCount.medium,diffCount.hard],
+        backgroundColor: ['#34d399','#fbbf24','#fb7185'],
+        borderColor:'#0b1322', borderWidth:3, hoverOffset:8}]
+    },
+    options: {responsive:true, plugins:{
+      title:{display:true,text:'Phân bổ độ khó lab',color:'#eef2fb',font:{size:14,weight:'700'}},
+      legend:{labels:{color:'#cbd5e1'}}
+    }}
+  });
+
+  // Chart: completion status
+  if (chartStatusInstance) chartStatusInstance.destroy();
+  chartStatusInstance = new Chart(document.getElementById('chartStatus'), {
+    type: 'bar',
+    data: {
+      labels: ['Hoàn thành','Đang làm','Chưa làm'],
+      datasets: [{
+        label: 'Sinh viên',
+        data: [
+          allStudents.filter(s=>s.labs_completed>0).length,
+          allStudents.filter(s=>s.labs_attempted>0 && s.labs_completed<s.labs_attempted).length,
+          allStudents.filter(s=>s.labs_attempted===0).length,
+        ],
+        backgroundColor: ['#34d399','#fbbf24','#64748b'],
+        borderRadius: 8, borderWidth: 0,
+      }]
+    },
+    options: {responsive:true, plugins:{
+      title:{display:true,text:'Tiến trình sinh viên',color:'#eef2fb',font:{size:14,weight:'700'}},
+      legend:{display:false}
+    }, scales:{
+      x:{ticks:{color:'#cbd5e1'},grid:{color:'#24304d'}},
+      y:{ticks:{color:'#cbd5e1'},grid:{color:'#24304d'}}
+    }}
+  });
+}
+
+// ── Labs ────────────────────────────────────────────────────────────────────
+async function loadLabs() {
+  const res = await apiFetch('/api/labs');
+  allLabs = await res.json();
+  const diffBadge = d => {
+    const map={easy:'badge-easy',medium:'badge-medium',hard:'badge-hard'};
+    const label={easy:'Dễ',medium:'TB',hard:'Khó'};
+    return `<span class="badge-diff ${map[d]||'badge-medium'}">${label[d]||d}</span>`;
+  };
+  document.getElementById('labsTable').innerHTML = allLabs.map(lab => `
+    <tr>
+      <td>${lab.id}</td>
+      <td><strong style="color:var(--text)">${escapeHtml(lab.title)}</strong></td>
+      <td>${diffBadge(lab.difficulty)}</td>
+      <td><span class="small" style="color:var(--text)">${escapeHtml(lab.category)}</span></td>
+      <td style="color:var(--text)">${lab.flag_count}</td>
+      <td style="color:var(--text)">${lab.max_score}đ</td>
+      <td>${lab.is_active
+        ? '<span class="badge bg-success">Đang mở</span>'
+        : '<span class="badge bg-secondary">Đã ẩn</span>'}</td>
+      <td>
+        <div class="d-flex gap-1">
+          <button class="btn btn-sm btn-outline-info py-0" onclick="editLab(${lab.id})" title="Sửa"><i class="fa-solid fa-pen"></i></button>
+          <button class="btn btn-sm btn-outline-danger py-0" onclick="deleteLab(${lab.id},'${arg(lab.title)}')" title="Xóa"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      </td>
+    </tr>`).join('') || '<tr><td colspan="8" class="text-center text-muted">Chưa có bài lab nào</td></tr>';
+}
+
+function addFlagRow(desc='', val='', pts=20) {
+  const container = document.getElementById('flagsContainer');
+  const div = document.createElement('div');
+  div.className = 'flag-row';
+  div.innerHTML = `
+    <input type="text" class="form-control form-control-sm" placeholder="Mô tả flag" value="${escapeHtml(desc)}" style="flex:1;background:#1e293b;border:1px solid #1e3a5f;color:#e0e6f0;border-radius:6px">
+    <input type="text" class="form-control form-control-sm" placeholder="FLAG{...}" value="${escapeHtml(val)}" style="flex:1;background:#1e293b;border:1px solid #1e3a5f;color:#e0e6f0;border-radius:6px;font-family:monospace">
+    <input type="number" class="form-control form-control-sm" value="${Number(pts) || 20}" style="width:70px;background:#1e293b;border:1px solid #1e3a5f;color:#e0e6f0;border-radius:6px" placeholder="Pts">
+    <button type="button" class="btn btn-sm btn-outline-danger py-0" onclick="this.closest('.flag-row').remove()"><i class="fa-solid fa-times"></i></button>`;
+  container.appendChild(div);
+}
+
+function openLabModal(lab=null) {
+  document.getElementById('labModalTitle').textContent = lab ? 'Sửa bài Lab' : 'Tạo bài Lab mới';
+  document.getElementById('f-labId').value = lab?.id || '';
+  document.getElementById('f-title').value = lab?.title || '';
+  document.getElementById('f-difficulty').value = lab?.difficulty || 'medium';
+  document.getElementById('f-category').value = lab?.category || 'Reconnaissance';
+  document.getElementById('f-maxscore').value = lab?.max_score || 100;
+  document.getElementById('f-timelimit').value = lab?.time_limit_minutes || 60;
+  document.getElementById('f-order').value = lab?.order_index || 0;
+  document.getElementById('f-active').checked = lab?.is_active !== false;
+  document.getElementById('f-desc').value = lab?.description || '';
+  document.getElementById('f-objectives').value = (lab?.objectives||[]).join('\n');
+  document.getElementById('f-instructions').value = lab?.instructions || '';
+  document.getElementById('f-hints').value = (lab?.hints||[]).join('\n');
+  document.getElementById('flagsContainer').innerHTML = '';
+  (lab?.flags||[]).forEach(f => addFlagRow(f.description, f.flag_value, f.points));
+  labModal.show();
+}
+
+async function editLab(id) {
+  const res = await apiFetch(`/api/labs/${id}`);
+  const lab = await res.json();
+  openLabModal(lab);
+}
+
+async function deleteLab(id, title) {
+  title = decodeURIComponent(title);
+  if (!confirm(`Xóa lab "${title}"? Thao tác này không thể hoàn tác.`)) return;
+  await apiFetch(`/api/labs/${id}`, {method:'DELETE'});
+  loadLabs();
+}
+
+async function saveLab() {
+  const id = document.getElementById('f-labId').value;
+  const flagRows = document.querySelectorAll('#flagsContainer .flag-row');
+  const flags = [...flagRows].map((row, i) => {
+    const inputs = row.querySelectorAll('input');
+    return {description: inputs[0].value, flag_value: inputs[1].value,
+            points: parseInt(inputs[2].value)||20, order_index: i};
+  }).filter(f => f.flag_value.trim());
+  const totalFlagPoints = flags.reduce((sum, f) => sum + f.points, 0);
+  const maxScore = parseInt(document.getElementById('f-maxscore').value) || 0;
+
+  if (!document.getElementById('f-title').value.trim()) {
+    alert('Vui lòng nhập tiêu đề lab.');
+    return;
+  }
+  if (!flags.length) {
+    alert('Lab phải có ít nhất 1 flag.');
+    return;
+  }
+  if (totalFlagPoints !== maxScore) {
+    alert(`Tổng điểm flags (${totalFlagPoints}) phải bằng điểm tối đa (${maxScore}).`);
+    return;
+  }
+
+  const body = {
+    title:              document.getElementById('f-title').value,
+    description:        document.getElementById('f-desc').value,
+    objectives:         document.getElementById('f-objectives').value.split('\n').filter(Boolean),
+    hints:              document.getElementById('f-hints').value.split('\n').filter(Boolean),
+    instructions:       document.getElementById('f-instructions').value,
+    difficulty:         document.getElementById('f-difficulty').value,
+    category:           document.getElementById('f-category').value,
+    max_score:          maxScore,
+    time_limit_minutes: parseInt(document.getElementById('f-timelimit').value) || 60,
+    is_active:          document.getElementById('f-active').checked,
+    order_index:        parseInt(document.getElementById('f-order').value)||0,
+    flags,
+  };
+  const url  = id ? `/api/labs/${id}` : '/api/labs';
+  const meth = id ? 'PUT' : 'POST';
+  const res = await apiFetch(url, {method:meth, body:JSON.stringify(body)});
+  if (res.ok) {
+    labModal.hide();
+    loadLabs();
+  } else {
+    const err = await res.json();
+    alert(err.detail || 'Lỗi lưu lab');
+  }
+}
+
+// ── Students ─────────────────────────────────────────────────────────────────
+async function loadStudents() {
+  const res = await apiFetch('/api/instructor/students');
+  allStudents = await res.json();
+  document.getElementById('studentsTable').innerHTML = allStudents.map(s => {
+    const rate = s.labs_attempted ? Math.round(s.labs_completed/s.labs_attempted*100) : 0;
+    return `<tr>
+      <td>
+        <div class="d-flex align-items-center gap-2">
+          <div class="avatar">${escapeHtml((s.full_name||s.username||'?')[0].toUpperCase())}</div>
+          <div><div class="fw-bold small" style="color:var(--text)">${escapeHtml(s.full_name||s.username)}</div><div class="text-muted" style="font-size:.75rem">@${escapeHtml(s.username)}</div></div>
+        </div>
+      </td>
+      <td class="small" style="color:var(--text)">${escapeHtml(s.student_id||'-')}</td>
+      <td style="color:var(--text)">${s.labs_attempted}</td>
+      <td>
+        <div class="d-flex align-items-center gap-2">
+          <span style="color:var(--text)">${s.labs_completed}</span>
+          <div class="progress-cell">
+            <div class="prog-mini"><div class="prog-fill" style="width:${rate}%"></div></div>
+            <div class="text-muted" style="font-size:.7rem">${rate}%</div>
+          </div>
+        </div>
+      </td>
+      <td style="color:var(--text)">${s.best_score}</td>
+      <td>${s.is_active
+        ? '<span class="badge bg-success">Active</span>'
+        : '<span class="badge bg-secondary">Khóa</span>'}</td>
+      <td>
+        <div class="d-flex gap-1">
+          <button class="btn btn-sm btn-outline-info py-0" onclick="showStudentDetail(${s.id},'${arg(s.full_name||s.username)}')" title="Chi tiết">
+            <i class="fa-solid fa-chart-line"></i>
+          </button>
+          <button class="btn btn-sm btn-outline-warning py-0" onclick="toggleStudent(${s.id})" title="${s.is_active ? 'Khóa tài khoản' : 'Mở khóa'}">
+            <i class="fa-solid ${s.is_active ? 'fa-lock' : 'fa-unlock'}"></i>
+          </button>
+          <button class="btn btn-sm btn-outline-secondary py-0" onclick="resetPassword(${s.id},'${arg(s.full_name||s.username)}')" title="Đặt lại mật khẩu">
+            <i class="fa-solid fa-key"></i>
+          </button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="7" class="text-center text-muted">Chưa có sinh viên</td></tr>';
+}
+
+async function showStudentDetail(userId, name) {
+  name = decodeURIComponent(name);
+  document.getElementById('studentModalTitle').textContent = `Chi tiết: ${name}`;
+  document.getElementById('studentAttemptsTable').innerHTML =
+    '<tr><td colspan="5" class="text-center text-muted">Đang tải...</td></tr>';
+  studentModal.show();
+  const res = await apiFetch(`/api/instructor/students/${userId}/attempts`);
+  const attempts = await res.json();
+  const diffMap={easy:'badge-easy',medium:'badge-medium',hard:'badge-hard'};
+  const diffLabel={easy:'Dễ',medium:'TB',hard:'Khó'};
+  const statusBadge = s => ({
+    completed:'<span class="badge bg-success">Hoàn thành</span>',
+    expired:'<span class="badge bg-danger">Hết giờ</span>',
+  }[s] || '<span class="badge bg-warning text-dark">Đang làm</span>');
+  document.getElementById('studentAttemptsTable').innerHTML = attempts.map(a => `
+    <tr>
+      <td><strong>${escapeHtml(a.lab_title)}</strong></td>
+      <td><span class="badge-diff ${diffMap[a.difficulty]}">${diffLabel[a.difficulty]||a.difficulty}</span></td>
+      <td>${statusBadge(a.status)}</td>
+      <td>${a.score}/${a.max_score}</td>
+      <td>${a.grade != null
+        ? `<span class="badge bg-info text-dark">${a.grade}/100</span>${a.has_feedback?' <i class="fa-solid fa-comment-dots text-muted" title="Có nhận xét"></i>':''}`
+        : '<span class="text-muted small">—</span>'}</td>
+      <td class="text-muted small">${new Date(a.started_at).toLocaleString('vi-VN')}</td>
+      <td><button class="btn btn-sm btn-outline-info py-0" onclick="openAttempt(${a.id})" title="Xem nhật ký & đánh giá">
+        <i class="fa-solid fa-magnifying-glass-chart"></i></button></td>
+    </tr>`).join('') || '<tr><td colspan="7" class="text-center text-muted">Chưa làm bài nào</td></tr>';
+}
+
+// ── Attempt detail + evaluation ───────────────────────────────────────────────
+const EVENT_META = {
+  attempt_started: ['#38bdf8','fa-play','Bắt đầu làm bài'],
+  flag_correct:    ['#34d399','fa-flag-checkered','Nộp flag đúng'],
+  flag_wrong:      ['#fb7185','fa-xmark','Nộp flag sai'],
+  hint_viewed:     ['#fbbf24','fa-lightbulb','Xem gợi ý'],
+  lab_completed:   ['#a78bfa','fa-trophy','Hoàn thành lab'],
+  lab_expired:     ['#fb7185','fa-hourglass-end','Hết giờ'],
+};
+
+async function openAttempt(attemptId) {
+  document.getElementById('ev-attemptId').value = attemptId;
+  document.getElementById('evalMsg').innerHTML = '';
+  document.getElementById('attemptTimeline').innerHTML =
+    '<div class="text-muted small">Đang tải...</div>';
+  document.getElementById('attemptSummary').innerHTML = '';
+  attemptModal.show();
+  const res = await apiFetch(`/api/instructor/attempts/${attemptId}`);
+  if (!res.ok) { document.getElementById('attemptTimeline').innerHTML =
+    '<div class="text-danger small">Không tải được dữ liệu.</div>'; return; }
+  const d = await res.json();
+
+  document.getElementById('attemptModalTitle').textContent =
+    `${d.user.full_name || d.user.username} — ${d.lab.title}`;
+  const solved = d.flags.filter(f=>f.solved).length;
+  document.getElementById('attemptSummary').innerHTML = `
+    <div class="d-flex flex-wrap gap-3 small">
+      <span><i class="fa-solid fa-flag me-1 text-info"></i>${solved}/${d.flags.length} flags</span>
+      <span><i class="fa-solid fa-star me-1 text-warning"></i>${d.score}/${d.lab.max_score} điểm</span>
+      <span><i class="fa-solid fa-xmark me-1" style="color:#fb7185"></i>${d.wrong_submissions} lần sai</span>
+      <span><i class="fa-solid fa-lightbulb me-1 text-warning"></i>${d.hints_used} gợi ý</span>
+    </div>`;
+
+  document.getElementById('attemptTimeline').innerHTML = d.events.length ? d.events.map(e => {
+    const [color,icon,label] = EVENT_META[e.event_type] || ['#8b9bbd','fa-circle',e.event_type];
+    return `<div class="d-flex gap-2 mb-2" style="border-left:2px solid ${color};padding-left:.6rem">
+      <i class="fa-solid ${icon} mt-1" style="color:${color};font-size:.8rem"></i>
+      <div class="small">
+        <div><strong style="color:${color}">${label}</strong>
+          ${e.points?`<span class="badge bg-success ms-1">+${e.points}</span>`:''}</div>
+        <div class="text-muted">${escapeHtml(e.detail||'')}</div>
+        <div class="text-muted" style="font-size:.7rem">${new Date(e.created_at).toLocaleString('vi-VN')}</div>
+      </div></div>`;
+  }).join('') : '<div class="text-muted small">Chưa có sự kiện nào được ghi nhận.</div>';
+
+  document.getElementById('ev-grade').value = d.evaluation?.grade ?? '';
+  document.getElementById('ev-feedback').value = d.evaluation?.feedback ?? '';
+}
+
+async function saveEvaluation() {
+  const attemptId = document.getElementById('ev-attemptId').value;
+  const gradeRaw = document.getElementById('ev-grade').value.trim();
+  const grade = gradeRaw === '' ? null : parseInt(gradeRaw);
+  if (grade !== null && (isNaN(grade) || grade < 0 || grade > 100)) {
+    document.getElementById('evalMsg').innerHTML =
+      '<span class="text-danger">Điểm phải trong khoảng 0–100.</span>'; return;
+  }
+  const res = await apiFetch(`/api/instructor/attempts/${attemptId}/evaluate`, {
+    method:'POST',
+    body: JSON.stringify({grade, feedback: document.getElementById('ev-feedback').value})
+  });
+  if (res.ok) {
+    document.getElementById('evalMsg').innerHTML = '<span class="text-success">✅ Đã lưu đánh giá.</span>';
+  } else {
+    const err = await res.json();
+    document.getElementById('evalMsg').innerHTML =
+      `<span class="text-danger">${err.detail || 'Lỗi lưu đánh giá'}</span>`;
+  }
+}
+
+async function toggleStudent(userId) {
+  const res = await apiFetch(`/api/instructor/students/${userId}/toggle`, {method:'PUT'});
+  if (!res.ok) {
+    const err = await res.json();
+    alert(err.detail || 'Không đổi được trạng thái tài khoản');
+    return;
+  }
+  loadStudents();
+  loadDashboard();
+}
+
+async function resetPassword(userId, name) {
+  name = decodeURIComponent(name);
+  const password = prompt(`Mật khẩu mới cho ${name}:`);
+  if (password === null) return;
+  if (password.length < 4) {
+    alert('Mật khẩu tối thiểu 4 ký tự.');
+    return;
+  }
+  const res = await apiFetch(`/api/instructor/students/${userId}/reset-password`, {
+    method:'PUT',
+    body: JSON.stringify({password})
+  });
+  if (!res.ok) {
+    const err = await res.json();
+    alert(err.detail || 'Không đặt lại được mật khẩu');
+    return;
+  }
+  alert('Đã đặt lại mật khẩu.');
+}
+
+// ── Add User ─────────────────────────────────────────────────────────────────
+document.getElementById('addUserForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const msgEl = document.getElementById('addUserMsg');
+  const res = await apiFetch('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({
+      username:   document.getElementById('u-username').value,
+      password:   document.getElementById('u-password').value,
+      full_name:  document.getElementById('u-fullname').value,
+      student_id: document.getElementById('u-studentid').value,
+      role:       document.getElementById('u-role').value,
+    })
+  });
+  if (res.ok) {
+    msgEl.innerHTML = '<div class="alert alert-success">✅ Tạo tài khoản thành công!</div>';
+    e.target.reset();
+    setTimeout(() => msgEl.innerHTML = '', 3000);
+  } else {
+    const err = await res.json();
+    msgEl.innerHTML = `<div class="alert alert-danger">${err.detail}</div>`;
+  }
+});
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+loadDashboard();
+</script>
+</body>
+</html>

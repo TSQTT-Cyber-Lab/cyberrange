@@ -1,0 +1,21 @@
+title: 'CTF-06 Crypto: AES-128-ECB byte-at-a-time'
+description: Oracle mã hóa flag||input bằng AES-ECB cho phép khôi phục flag từng byte một.
+difficulty: hard
+category: Cryptography
+time_limit_minutes: 75
+order_index: 206
+objectives:
+- Phát hiện ECB qua block lặp
+- Căn lề để cô lập 1 byte bí mật mỗi lần
+- Khôi phục toàn bộ flag bằng từ điển block
+hints:
+- 'ECB: cùng plaintext block -> cùng ciphertext block.'
+- Đệm prefix để byte bí mật rơi vào cuối block.
+- So khớp block mục tiêu với 256 khả năng.
+instructions: "# CTF-06 — AES-ECB Byte-at-a-Time\n\n## Lý thuyết\nECB mã hóa từng block 16B độc lập → cùng input cho cùng output. Nếu oracle trả\n`AES_ECB(secret || attacker_input)`, ta điều khiển độ lệch để mỗi lần chỉ còn\n**1 byte bí mật chưa biết** ở cuối một block, rồi brute-force 256 khả năng.\n\n## Khai thác đầy đủ (pure Python)\n```bash\npip install pycryptodome -q 2>/dev/null; python3 - <<'PY'\nfrom Crypto.Cipher import AES\nimport os\nKEY=os.urandom(16); SECRET=b\"FLAG{aes_ecb_byte_at_a_time_oracle}\"\ndef oracle(inp):\n    data=inp+SECRET; pad=16-(len(data)%16); data+=bytes([pad])*pad\n    return AES.new(KEY,AES.MODE_ECB).encrypt(data)\nB=16; known=b\"\"\nfor i in range(len(SECRET)):\n    pad=b\"A\"*(B-1-(len(known)%B))\n    blk=(len(pad)+len(known))//B\n    target=oracle(pad)[blk*B:(blk+1)*B]\n    for c in range(256):\n        guess=pad+known+bytes([c])\n        if oracle(guess)[blk*B:(blk+1)*B]==target:\n            known+=bytes([c]); break\nprint(known.decode())\nPY\n```\n\n## Phòng thủ\nKhông dùng ECB. Dùng AEAD (AES-GCM) với nonce ngẫu nhiên; không bao giờ ghép\nsecret với dữ liệu người dùng rồi mã hóa bằng cùng khóa/ chế độ tất định.\n"
+flags:
+- description: Khôi phục flag từ ECB oracle
+  value: FLAG{aes_ecb_byte_at_a_time_oracle}
+  points: 100
+is_active: true
+max_score: 100

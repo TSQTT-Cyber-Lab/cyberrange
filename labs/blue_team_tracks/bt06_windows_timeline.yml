@@ -1,0 +1,63 @@
+title: "Blue Team T3-04: Timeline Analysis — Truy vết Initial Access & Persistence"
+description: "Dựng timeline từ sự kiện forensic để xác định thời điểm xâm nhập và cơ chế duy trì."
+difficulty: medium
+category: Forensics
+max_score: 100
+time_limit_minutes: 50
+order_index: 26
+is_active: true
+
+objectives:
+  - "Chuẩn hóa và sắp xếp sự kiện theo thời gian"
+  - "Xác định thời điểm initial access"
+  - "Phát hiện cơ chế persistence (Run key, scheduled task, service)"
+
+hints:
+  - "Sắp xếp theo timestamp: sort"
+  - "Initial access thường là sự kiện đáng ngờ sớm nhất (macro/child process)"
+  - "Persistence: Registry Run key, schtasks, new service"
+
+instructions: |
+  # Blue Team — Timeline Analysis
+
+  ## Bối cảnh
+  Một máy trạm bị nghi nhiễm. Bạn dựng timeline từ event đã thu thập để xác định
+  điểm xâm nhập đầu tiên và cách kẻ tấn công duy trì quyền truy cập.
+
+  ## Bước 1: Sinh tập sự kiện
+  ```bash
+  cat > /tmp/timeline_events.csv <<'EOF'
+  timestamp,host,source,event
+  2026-05-23T08:55:10Z,WS-07,EDR,WINWORD.EXE opened invoice.docm
+  2026-05-23T08:55:12Z,WS-07,EDR,WINWORD.EXE spawned powershell.exe -enc <b64>
+  2026-05-23T08:55:20Z,WS-07,EDR,powershell.exe downloaded http://evil.host/a.exe
+  2026-05-23T08:56:02Z,WS-07,Sysmon,reg add HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v Updater
+  2026-05-23T09:10:44Z,WS-07,Sysmon,schtasks /create /tn SysUpdate /sc onlogon
+  EOF
+  sort -t, -k1 /tmp/timeline_events.csv
+  ```
+
+  ## Bước 2: Xác định Initial Access (sớm nhất, từ macro)
+  ```bash
+  FIRST=$(grep -i 'docm\|spawned powershell' /tmp/timeline_events.csv | sort -t, -k1 | head -1)
+  echo "Initial access: $FIRST"
+  echo "$FIRST" | grep -q "WINWORD.EXE opened invoice.docm" && echo FLAG{bt06_initial_access_pinpointed}
+  ```
+
+  ## Bước 3: Phát hiện Persistence
+  ```bash
+  grep -Eiq 'CurrentVersion\\Run|schtasks /create' /tmp/timeline_events.csv && echo FLAG{bt06_persistence_mechanism_found}
+  ```
+
+  ## Phòng thủ
+  - Chặn macro từ Internet; bật ASR rules; cảnh báo Office spawn powershell.
+  - Giám sát Run key & scheduled task mới (Sysmon 13/ schtasks audit).
+  - Map ATT&CK: T1566.001, T1059.001 (PowerShell), T1547.001 (Run Key), T1053.005 (Scheduled Task).
+
+flags:
+  - description: "Xác định đúng điểm initial access"
+    value: "FLAG{bt06_initial_access_pinpointed}"
+    points: 50
+  - description: "Phát hiện cơ chế persistence"
+    value: "FLAG{bt06_persistence_mechanism_found}"
+    points: 50

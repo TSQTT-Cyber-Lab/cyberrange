@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CyberRange — Lab Workspace</title>
+<link href="/vendor/bootstrap.min.css" rel="stylesheet">
+<link href="/vendor/fa.min.css" rel="stylesheet">
+<link href="/vendor/xterm.css" rel="stylesheet">
+<style>
+  :root{--bg:#0a0e1a;--card:#111827;--border:#1e3a5f;--text:#e0e6f0;--muted:#64748b;--accent:#0ea5e9}
+  *{box-sizing:border-box}
+  body{background:var(--bg);color:var(--text);font-family:'Segoe UI',sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  .topbar{background:#0d1525;border-bottom:1px solid var(--border);padding:.5rem 1rem;display:flex;align-items:center;gap:1rem;flex-shrink:0;flex-wrap:wrap}
+  .lab-title{font-weight:700;font-size:.95rem;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .workspace{display:flex;flex:1;overflow:hidden;gap:0}
+  /* left panel */
+  .left-panel{width:360px;min-width:300px;max-width:420px;background:var(--card);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;flex-shrink:0}
+  .panel-tabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0}
+  .panel-tab{flex:1;padding:.5rem;text-align:center;cursor:pointer;font-size:.8rem;color:var(--muted);border-bottom:2px solid transparent;transition:.15s}
+  .panel-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+  .panel-content{flex:1;overflow-y:auto;padding:1rem}
+  .panel-content::-webkit-scrollbar{width:6px}.panel-content::-webkit-scrollbar-track{background:#0a0e1a}.panel-content::-webkit-scrollbar-thumb{background:#1e3a5f;border-radius:3px}
+  /* right panel - terminal */
+  .right-panel{flex:1;display:flex;flex-direction:column;overflow:hidden;background:#0d0d0d}
+  #terminalContainer{flex:1;overflow:hidden;padding:4px}
+  .term-toolbar{background:#111827;border-top:1px solid var(--border);padding:.35rem .75rem;display:flex;align-items:center;gap:.5rem;flex-shrink:0;font-size:.78rem}
+  /* flag input */
+  .flag-input{background:#0a0e1a;border:1px solid var(--border);color:var(--text);border-radius:8px;font-family:monospace;padding:.5rem .75rem}
+  .flag-input:focus{background:#0a0e1a;border-color:var(--accent);color:var(--text);box-shadow:0 0 0 3px rgba(14,165,233,.15)}
+  .flag-card{background:#0a0e1a;border:1px solid var(--border);border-radius:8px;padding:.75rem;margin-bottom:.5rem}
+  .flag-card.solved{border-color:#22c55e;background:#052e16}
+  .hint-item{background:#0a0e1a;border:1px solid #1e3a5f;border-radius:8px;padding:.75rem;margin-bottom:.5rem;cursor:pointer}
+  .hint-body{display:none;color:#94a3b8;font-size:.85rem;margin-top:.5rem}
+  .obj-item{display:flex;align-items:flex-start;gap:.5rem;padding:.4rem 0;border-bottom:1px solid #1e293b;font-size:.85rem}
+  .obj-item:last-child{border-bottom:none}
+  .obj-check{color:#22c55e;font-size:.9rem;flex-shrink:0}
+  .score-bar{height:8px;background:#1e293b;border-radius:4px;overflow:hidden;margin:.5rem 0}
+  .score-fill{height:100%;background:linear-gradient(90deg,#0ea5e9,#22c55e);border-radius:4px;transition:1s}
+  .diff-easy{color:#22c55e}.diff-medium{color:#f59e0b}.diff-hard{color:#ef4444}
+  .instructions-body{font-size:.85rem;line-height:1.7;color:#cbd5e1}
+  .instructions-body h1,.instructions-body h2,.instructions-body h3{color:var(--accent);font-size:1rem;margin:1rem 0 .5rem}
+  .instructions-body code{background:#1e293b;color:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.8rem}
+  .instructions-body pre{background:#1e293b;padding:.75rem;border-radius:8px;font-size:.78rem;overflow-x:auto}
+  .toast-container{position:fixed;top:70px;right:1rem;z-index:1055}
+  @media(max-width:768px){.left-panel{width:100%;max-width:100%;border-right:none;border-bottom:1px solid var(--border);height:40%}.workspace{flex-direction:column}}
+</style>
+</head>
+<body>
+
+<!-- Top bar -->
+<div class="topbar">
+  <a href="/student.html" class="btn btn-sm btn-outline-secondary py-0">
+    <i class="fa-solid fa-arrow-left me-1"></i>Labs
+  </a>
+  <div class="lab-title" id="labTitle">Loading…</div>
+  <div class="d-flex align-items-center gap-2">
+    <span id="diffBadge"></span>
+    <span class="text-muted small" id="timerDisplay" style="font-family:monospace"></span>
+    <span class="badge bg-primary" id="scoreDisplay">0 / 0 đ</span>
+    <span class="badge" id="statusDisplay" style="background:#1e293b">–</span>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Main workspace -->
+<div class="workspace">
+
+  <!-- Left panel: Instructions / Flags / Hints -->
+  <div class="left-panel">
+    <div class="panel-tabs">
+      <div class="panel-tab active" onclick="showTab('instructions',this)"><i class="fa-solid fa-book-open me-1"></i>Hướng dẫn</div>
+      <div class="panel-tab" onclick="showTab('flags',this)"><i class="fa-solid fa-flag me-1"></i>Flags</div>
+      <div class="panel-tab" onclick="showTab('hints',this)"><i class="fa-solid fa-lightbulb me-1"></i>Gợi ý</div>
+    </div>
+
+    <!-- Instructions tab -->
+    <div class="panel-content" id="tab-instructions">
+      <div class="mb-3">
+        <div class="d-flex gap-2 flex-wrap mb-2" id="objList"></div>
+      </div>
+      <div class="instructions-body" id="instructionsBody">
+        <div class="text-muted text-center py-4">
+          <i class="fa-solid fa-spinner fa-spin fa-2x d-block mb-2"></i>Đang tải...
+        </div>
+      </div>
+    </div>
+
+    <!-- Flags tab -->
+    <div class="panel-content d-none" id="tab-flags">
+      <div class="mb-3">
+        <div class="score-bar"><div class="score-fill" id="scoreBar" style="width:0%"></div></div>
+        <div class="d-flex justify-content-between small text-muted">
+          <span id="flagProgress">0 / 0 flags</span>
+          <span id="scoreText">0 / 0 điểm</span>
+        </div>
+      </div>
+      <div id="flagList"></div>
+      <div class="mt-3">
+        <label class="form-label small text-muted">Nhập flag</label>
+        <div class="input-group">
+          <input type="text" class="flag-input flex-grow-1" id="flagInput" placeholder="FLAG{...}" spellcheck="false" autocomplete="off">
+          <button class="btn btn-sm btn-primary px-3" onclick="submitFlag()">
+            <i class="fa-solid fa-paper-plane"></i>
+          </button>
+        </div>
+        <div id="flagResult" class="mt-2 small"></div>
+      </div>
+    </div>
+
+    <!-- Hints tab -->
+    <div class="panel-content d-none" id="tab-hints">
+      <p class="text-muted small mb-3">Nhấn vào để xem gợi ý (dùng khi thực sự cần thiết)</p>
+      <div id="hintList"></div>
+    </div>
+  </div>
+
+  <!-- Right panel: Terminal -->
+  <div class="right-panel">
+    <div id="terminalContainer"></div>
+    <div class="term-toolbar">
+      <i class="fa-solid fa-terminal" style="color:var(--accent)"></i>
+      <span class="text-muted">Terminal</span>
+      <div class="ms-auto d-flex gap-2">
+        <button class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="term.clear()" title="Clear">
+          <i class="fa-solid fa-broom"></i>
+        </button>
+        <button class="btn btn-sm btn-outline-secondary py-0 px-2" id="reconnectBtn" onclick="reconnectTerminal()" title="Reconnect">
+          <i class="fa-solid fa-plug"></i>
+        </button>
+        <span id="termStatus" class="badge" style="background:#1e293b;font-size:.7rem">disconnected</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/vendor/xterm.js"></script>
+<script src="/vendor/addon-fit.js"></script>
+<script src="/vendor/addon-web-links.js"></script>
+<script>
+const API = '';
+const token = localStorage.getItem('token');
+if (!token) location.href = '/';
+
+const params = new URLSearchParams(location.search);
+const labId = params.get('lab');
+if (!labId) location.href = '/student.html';
+
+let attemptId = null;
+let labData = null;
+let ws = null;
+let term, fitAddon;
+let timerInterval = null;
+
+// ── Terminal setup ─────────────────────────────────────────────────────────
+function initTerminal() {
+  term = new Terminal({
+    fontFamily: 'Consolas, "Courier New", monospace',
+    fontSize: 13,
+    theme: {
+      background: '#0d0d0d', foreground: '#e0e6f0',
+      cursor: '#0ea5e9', selectionBackground: '#1e3a5f',
+      black: '#1e293b', red: '#f87171', green: '#4ade80',
+      yellow: '#fbbf24', blue: '#60a5fa', magenta: '#c084fc',
+      cyan: '#22d3ee', white: '#e0e6f0',
+    },
+    cursorBlink: true,
+    scrollback: 5000,
+  });
+  fitAddon = new FitAddon.FitAddon();
+  const webLinksAddon = new WebLinksAddon.WebLinksAddon();
+  term.loadAddon(fitAddon);
+  term.loadAddon(webLinksAddon);
+  term.open(document.getElementById('terminalContainer'));
+  fitAddon.fit();
+
+  term.onData(data => {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(new TextEncoder().encode(data));
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    fitAddon.fit();
+    sendResize();
+  });
+
+  term.writeln('\x1b[1;36m  ██████╗██╗   ██╗██████╗ ███████╗██████╗ ██████╗  █████╗ ███╗  ██╗ ██████╗ ███████╗\x1b[0m');
+  term.writeln('\x1b[36m  ██╔════╝╚██╗ ██╔╝██╔══██╗██╔════╝██╔══██╗██╔══██╗██╔══██╗████╗ ██║██╔════╝ ██╔════╝\x1b[0m');
+  term.writeln('\x1b[1;34m  ██║      ╚████╔╝ ██████╔╝█████╗  ██████╔╝██████╔╝███████║██╔██╗██║██║  ███╗█████╗\x1b[0m');
+  term.writeln('\x1b[34m  ██║       ╚██╔╝  ██╔══██╗██╔══╝  ██╔══██╗██╔══██╗██╔══██║██║╚████║██║   ██║██╔══╝\x1b[0m');
+  term.writeln('\x1b[1;35m  ╚██████╗  ██║   ██████╔╝███████╗██║  ██║██║  ██║██║  ██║██║ ╚███║╚██████╔╝███████╗\x1b[0m');
+  term.writeln('\x1b[35m   ╚═════╝  ╚═╝   ╚═════╝ ╚══════╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚══╝ ╚═════╝ ╚══════╝\x1b[0m');
+  term.writeln('');
+  term.writeln('\x1b[33m  Đang kết nối terminal...\x1b[0m');
+  term.writeln('');
+}
+
+function sendResize() {
+  if (ws && ws.readyState === WebSocket.OPEN && term) {
+    const buf = new Uint8Array(5);
+    buf[0] = 0x01;
+    const rows = term.rows, cols = term.cols;
+    buf[1] = rows & 0xff; buf[2] = (rows >> 8) & 0xff;
+    buf[3] = cols & 0xff; buf[4] = (cols >> 8) & 0xff;
+    ws.send(buf);
+  }
+}
+
+function connectTerminal() {
+  if (ws) { ws.close(); ws = null; }
+  const wsProto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const wsUrl = `${wsProto}://${location.host}/ws/terminal/${attemptId}?token=${token}`;
+  ws = new WebSocket(wsUrl);
+  ws.binaryType = 'arraybuffer';
+  setTermStatus('connecting', '#f59e0b');
+
+  ws.onopen = () => {
+    setTermStatus('connected', '#22c55e');
+    setTimeout(() => { fitAddon.fit(); sendResize(); }, 200);
+  };
+  ws.onmessage = e => {
+    if (e.data instanceof ArrayBuffer) {
+      term.write(new Uint8Array(e.data));
+    } else {
+      term.write(e.data);
+    }
+  };
+  ws.onclose = () => {
+    setTermStatus('disconnected', '#ef4444');
+    term.writeln('\r\n\x1b[31m[Kết nối bị đóng. Nhấn nút kết nối lại]\x1b[0m');
+  };
+  ws.onerror = () => { setTermStatus('error', '#ef4444'); };
+}
+
+function reconnectTerminal() { connectTerminal(); }
+
+function setTermStatus(text, color) {
+  const el = document.getElementById('termStatus');
+  el.textContent = text;
+  el.style.background = color + '33';
+  el.style.color = color;
+  el.style.border = `1px solid ${color}44`;
+}
+
+// ── Panel tabs ─────────────────────────────────────────────────────────────
+function showTab(name, btn) {
+  document.querySelectorAll('.panel-content').forEach(el => el.classList.add('d-none'));
+  document.querySelectorAll('.panel-tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.remove('d-none');
+  btn.classList.add('active');
+}
+
+// ── Load lab & attempt ──────────────────────────────────────────────────────
+async function apiFetch(url, opts={}) {
+  const res = await fetch(API + url, {
+    headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
+    ...opts
+  });
+  if (res.status === 401) { localStorage.clear(); location.href = '/'; }
+  return res;
+}
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+
+function markdownLite(md) {
+  return escapeHtml(md)
+    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+    .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+    .replace(/^# (.+)$/gm, '<h1>$1</h1>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/```[\w]*\n([\s\S]*?)```/g, '<pre>$1</pre>')
+    .replace(/^- (.+)$/gm, '<li>$1</li>')
+    .replace(/(<li>[\s\S]*?<\/li>)/g, '<ul>$1</ul>')
+    .replace(/\n\n/g, '<br><br>');
+}
+
+async function loadLab() {
+  const res = await apiFetch(`/api/labs/${labId}`);
+  if (!res.ok) { location.href = '/student.html'; return; }
+  labData = await res.json();
+
+  document.getElementById('labTitle').textContent = labData.title;
+  document.title = `CyberRange — ${labData.title}`;
+
+  const diffMap = {easy:'Dễ',medium:'TB',hard:'Khó'};
+  const diffColor = {easy:'#22c55e',medium:'#f59e0b',hard:'#ef4444'};
+  document.getElementById('diffBadge').innerHTML =
+    `<span style="color:${diffColor[labData.difficulty]};font-size:.8rem;font-weight:600">${diffMap[labData.difficulty]||labData.difficulty}</span>`;
+
+  // objectives
+  const objs = labData.objectives || [];
+  document.getElementById('objList').innerHTML = objs.map((o,i) =>
+    `<div class="obj-item w-100"><span class="obj-check" id="obj-${i}">○</span><span>${escapeHtml(o)}</span></div>`
+  ).join('');
+
+  // instructions
+  document.getElementById('instructionsBody').innerHTML =
+    labData.instructions ? markdownLite(labData.instructions) :
+    `<p class="text-muted">Không có hướng dẫn chi tiết. Hãy khám phá!</p>`;
+
+  // hints
+  const hints = labData.hints || [];
+  document.getElementById('hintList').innerHTML = hints.length ? hints.map((h,i) =>
+    `<div class="hint-item" onclick="toggleHint(${i})">
+      <div class="d-flex justify-content-between align-items-center">
+        <span class="small fw-bold"><i class="fa-solid fa-lightbulb me-2" style="color:#f59e0b"></i>Gợi ý ${i+1}</span>
+        <i class="fa-solid fa-chevron-down small text-muted"></i>
+      </div>
+      <div class="hint-body" id="hint-${i}">${escapeHtml(h)}</div>
+    </div>`
+  ).join('') : '<p class="text-muted small">Không có gợi ý cho bài này.</p>';
+}
+
+const loggedHints = new Set();
+function toggleHint(i) {
+  const el = document.getElementById('hint-'+i);
+  const opening = el.style.display !== 'block';
+  el.style.display = opening ? 'block' : 'none';
+  if (opening && attemptId && !loggedHints.has(i)) {
+    loggedHints.add(i);
+    apiFetch(`/api/attempts/${attemptId}/log-hint`, {
+      method: 'POST',
+      body: JSON.stringify({hint_index: i, hint_text: (labData?.hints||[])[i] || ''})
+    }).catch(() => loggedHints.delete(i));
+  }
+}
+
+async function startAttempt() {
+  const res = await apiFetch(`/api/labs/${labId}/attempt`, {method:'POST'});
+  if (!res.ok) {
+    showToast('Không thể bắt đầu lab. Vui lòng kiểm tra quyền truy cập hoặc trạng thái bài lab.', 'danger');
+    return;
+  }
+  const data = await res.json();
+  attemptId = data.attempt_id;
+  await refreshAttempt();
+  startTimer(data.started_at);
+  connectTerminal();
+}
+
+async function refreshAttempt() {
+  if (!attemptId) return;
+  const res = await apiFetch(`/api/attempts/${attemptId}`);
+  if (!res.ok) return;
+  const data = await res.json();
+
+  const score = data.score, max = data.max_score;
+  document.getElementById('scoreDisplay').textContent = `${score} / ${max} đ`;
+  document.getElementById('scoreBar').style.width = `${Math.round(score/Math.max(max,1)*100)}%`;
+  document.getElementById('scoreText').textContent = `${score} / ${max} điểm`;
+
+  const solved = data.flags.filter(f=>f.solved).length;
+  const total  = data.flags.length;
+  document.getElementById('flagProgress').textContent = `${solved} / ${total} flags`;
+
+  const statusEl = document.getElementById('statusDisplay');
+  if (data.status === 'completed') {
+    statusEl.textContent = '✅ Hoàn thành'; statusEl.style.background = '#14532d'; statusEl.style.color = '#4ade80';
+  } else {
+    statusEl.textContent = '⏳ Đang làm'; statusEl.style.background = '#1e3a5f'; statusEl.style.color = '#7dd3fc';
+  }
+
+  // render flags
+  document.getElementById('flagList').innerHTML = data.flags.map((f,i) => `
+    <div class="flag-card ${f.solved?'solved':''}">
+      <div class="d-flex justify-content-between align-items-center">
+        <span class="small fw-bold">
+          ${f.solved ? '<i class="fa-solid fa-circle-check me-1" style="color:#22c55e"></i>' :
+                       '<i class="fa-regular fa-circle me-1 text-muted"></i>'}
+          Flag ${i+1}: ${escapeHtml(f.description || '???')}
+        </span>
+        <span class="badge" style="background:#1e293b;color:${f.solved?'#22c55e':'#94a3b8'}">${f.points}đ</span>
+      </div>
+    </div>`).join('');
+}
+
+async function submitFlag() {
+  const input = document.getElementById('flagInput');
+  const val = input.value.trim();
+  if (!val) return;
+
+  const res = await apiFetch(`/api/attempts/${attemptId}/submit-flag`, {
+    method: 'POST',
+    body: JSON.stringify({flag_value: val})
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    showToast(data.detail || 'Không nộp được flag', 'danger');
+    return;
+  }
+  input.value = '';
+
+  showToast(data.message, data.correct ? 'success' : 'danger');
+  if (data.correct) {
+    await refreshAttempt();
+    if (data.status === 'completed') confetti();
+  }
+
+  document.getElementById('flagResult').innerHTML =
+    `<span class="${data.correct?'text-success':'text-danger'}">${data.message}</span>`;
+  setTimeout(() => { document.getElementById('flagResult').innerHTML = ''; }, 3000);
+}
+
+document.getElementById('flagInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') submitFlag();
+});
+
+function showToast(msg, type='info') {
+  const id = 'toast-'+Date.now();
+  const colors = {success:'#14532d',danger:'#7f1d1d',info:'#1e3a5f'};
+  const border  = {success:'#22c55e',danger:'#ef4444',info:'#0ea5e9'};
+  const el = document.createElement('div');
+  el.id = id;
+  el.style.cssText = `background:${colors[type]};border:1px solid ${border[type]};color:#e0e6f0;border-radius:10px;padding:.75rem 1rem;margin-bottom:.5rem;font-size:.9rem;max-width:320px;box-shadow:0 4px 20px rgba(0,0,0,.4)`;
+  el.textContent = msg;
+  document.getElementById('toastContainer').prepend(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+function confetti() {
+  // simple confetti effect
+  const colors = ['#0ea5e9','#22c55e','#f59e0b','#a855f7','#ef4444'];
+  for (let i = 0; i < 60; i++) {
+    const el = document.createElement('div');
+    el.style.cssText = `position:fixed;width:8px;height:8px;border-radius:2px;pointer-events:none;z-index:9999;
+      left:${Math.random()*100}%;top:-10px;background:${colors[i%5]};
+      animation:fall ${1+Math.random()*2}s linear forwards`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 3000);
+  }
+}
+const style = document.createElement('style');
+style.textContent = '@keyframes fall{to{top:110%;transform:rotate(720deg);opacity:0}}';
+document.head.appendChild(style);
+
+function startTimer(startedAt) {
+  const started = new Date(startedAt);
+  const limit = labData.time_limit_minutes * 60 * 1000;
+  timerInterval = setInterval(() => {
+    const elapsed = Date.now() - started.getTime();
+    const remaining = limit - elapsed;
+    if (remaining <= 0) {
+      document.getElementById('timerDisplay').textContent = '⏱ 00:00';
+      clearInterval(timerInterval);
+      return;
+    }
+    const m = Math.floor(remaining / 60000);
+    const s = Math.floor((remaining % 60000) / 1000);
+    const color = remaining < 300000 ? '#ef4444' : '#94a3b8';
+    document.getElementById('timerDisplay').style.color = color;
+    document.getElementById('timerDisplay').textContent =
+      `⏱ ${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  }, 1000);
+}
+
+// ── Init ────────────────────────────────────────────────────────────────────
+async function init() {
+  initTerminal();
+  await loadLab();
+  await startAttempt();
+}
+init();
+</script>
+</body>
+</html>

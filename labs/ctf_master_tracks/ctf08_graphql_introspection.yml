@@ -1,0 +1,21 @@
+title: 'CTF-08 Web: GraphQL Apocalypse (introspection)'
+description: Dùng introspection để tìm mutation ẩn rò rỉ dữ liệu nhạy cảm.
+difficulty: medium
+category: Web Security
+time_limit_minutes: 55
+order_index: 208
+objectives:
+- Hiểu GraphQL schema và introspection
+- Liệt kê query/mutation ẩn
+- Gọi mutation đặc biệt để lấy flag
+hints:
+- Query __schema{ types{ name fields{ name } } }.
+- 'Tìm field tên gợi ý: secret, admin, debug.'
+- Mutation ẩn thường không có trong docs.
+instructions: "# CTF-08 — GraphQL Apocalypse\n\n## Lý thuyết\nGraphQL hỗ trợ **introspection**: client hỏi schema để biết mọi type/field/mutation.\nNếu bật ở production, kẻ tấn công lập bản đồ toàn API và tìm các thao tác ẩn\nmà UI không hiển thị.\n\n## Khai thác (server giả lập)\n```bash\npython3 - <<'PY'\nschema = {\n  \"Query\":   [\"me\", \"publicPosts\"],\n  \"Mutation\":[\"login\", \"_debugRevealFlag\"],   # mutation an\n}\n# 1) Introspection:\nprint(\"Mutations:\", schema[\"Mutation\"])\n# 2) Goi mutation an:\ndef call(m):\n    if m == \"_debugRevealFlag\":\n        return \"FLAG{graphql_introspection_hidden_mutation}\"\n    return \"denied\"\nprint(call(\"_debugRevealFlag\"))\nPY\n```\n\n## Phòng thủ\nTắt introspection ở production; áp dụng phân quyền theo field (authorization)\nngay trong resolver; bỏ các mutation debug; rate-limit và depth-limit query.\n"
+flags:
+- description: Gọi mutation ẩn qua introspection
+  value: FLAG{graphql_introspection_hidden_mutation}
+  points: 100
+is_active: true
+max_score: 100

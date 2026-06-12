@@ -1,0 +1,59 @@
+title: "OWASP 2025 A02: Security Misconfiguration - Debug & Secret Exposure"
+description: >
+  Dieu tra cau hinh debug bi bat va file backup lam lo thong tin nhay cam.
+difficulty: easy
+category: Web Security
+max_score: 100
+time_limit_minutes: 40
+order_index: 102
+is_active: true
+objectives:
+  - "Tim file backup va bien moi truong nhay cam"
+  - "Nhan dien debug mode va directory listing"
+  - "Lap checklist hardening co ban"
+hints:
+  - "Dung find de tim file backup trong /tmp/misconfig_app"
+  - "Chu y cac file .bak, .env, debug"
+  - "Flag nam trong file backup va file config"
+instructions: |
+  ## Buoc 1: Tao ung dung bi cau hinh sai
+
+  ```bash
+  mkdir -p /tmp/misconfig_app/public /tmp/misconfig_app/backups
+  cat > /tmp/misconfig_app/.env <<'EOF'
+  DEBUG=true
+  SECRET_KEY=dev-secret
+  ADMIN_TOKEN=FLAG{a02_debug_secret_exposed}
+  EOF
+  cat > /tmp/misconfig_app/backups/config.php.bak <<'EOF'
+  <?php
+  $db_password = "FLAG{a02_backup_file_discovered}";
+  phpinfo();
+  EOF
+  find /tmp/misconfig_app -maxdepth 3 -type f -print
+  ```
+
+  ## Buoc 2: Liet ke rui ro
+
+  ```bash
+  grep -R "FLAG\\|DEBUG\\|SECRET\\|TOKEN\\|password" /tmp/misconfig_app
+  ```
+
+  Nhap hai flag tim duoc.
+
+  ## Buoc 3: Hardening
+
+  Ghi lai cac bien phap:
+  - Tat debug trong production
+  - Khong deploy `.env`, backup, sample config
+  - Chan directory listing
+  - Secrets dua vao secret manager
+  - Baseline cau hinh va quet dinh ky
+flags:
+  - description: "Phat hien secret do debug/config exposure"
+    value: "FLAG{a02_debug_secret_exposed}"
+    points: 50
+  - description: "Phat hien file backup bi public"
+    value: "FLAG{a02_backup_file_discovered}"
+    points: 50
+

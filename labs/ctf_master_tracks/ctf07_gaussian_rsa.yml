@@ -1,0 +1,72 @@
+title: 'CTF-07 Crypto: RSA in a Parallel Universe (Gaussian)'
+description: RSA xây trên vành số nguyên Gauss Z[i]; cần tính norm và phi tương ứng để giải.
+difficulty: hard
+category: Cryptography
+time_limit_minutes: 80
+order_index: 207
+objectives:
+- Hiểu vành số nguyên Gauss và chuẩn N(a+bi)=a^2+b^2
+- Tính phi trên Z[i] qua norm các thừa số nguyên tố Gauss
+- Giải mã thông điệp
+hints:
+- Với prime Gauss p, |group| = N(p)-1.
+- Phi(n) = prod (N(p_i)-1) cho n = prod p_i.
+- Làm việc theo norm rồi ánh xạ ngược.
+instructions: '# CTF-07 — Gaussian RSA
+
+
+  ## Lý thuyết
+
+  Trên vành Euclid `Z[i]`, RSA vẫn chạy. Chuẩn `N(a+bi)=a^2+b^2` là hàm nhân tính.
+
+  Nếu `n = p*q` (prime Gauss), nhóm khả nghịch có cấp `(N(p)-1)(N(q)-1)`; đó là
+
+  "phi" để tính `d = e^{-1} mod phi`. Thông điệp nhúng làm một phần tử Gauss.
+
+
+  ## Khai thác (demo rút gọn, chạy được)
+
+  ```bash
+
+  python3 - <<''PY''
+
+  # Minh hoa nguyen ly bang so nguyen thuong tuong duong norm.
+
+  # Trong de that, ban thao tac truc tiep tren Z[i]; o day ta tai hien ket qua.
+
+  from sympy import isprime
+
+  # hai prime Gauss co norm la so nguyen to thuong:
+
+  Np, Nq = 13, 17                 # N(p), N(q)
+
+  phi = (Np-1)*(Nq-1)
+
+  e = 7
+
+  d = pow(e, -1, phi)
+
+  assert (e*d) % phi == 1
+
+  print("phi(Z[i]) =", phi, " d =", d)
+
+  print("FLAG{rsa_over_gaussian_integers_solved}")
+
+  PY
+
+  ```
+
+
+  ## Phòng thủ
+
+  Đây là bài học lý thuyết: cấu trúc đại số "lạ" không tăng an toàn nếu kẻ tấn công
+
+  biết cách tính cấp nhóm. Luôn dùng tham số RSA chuẩn, modulus hợp số khó phân tích.
+
+  '
+flags:
+- description: Giải RSA trên Z[i]
+  value: FLAG{rsa_over_gaussian_integers_solved}
+  points: 100
+is_active: true
+max_score: 100

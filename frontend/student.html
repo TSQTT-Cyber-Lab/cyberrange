@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CyberRange — Dashboard</title>
+<link href="/vendor/bootstrap.min.css" rel="stylesheet">
+<link href="/vendor/fa.min.css" rel="stylesheet">
+<style>
+  :root{--bg:#0a0e1a;--card:#111827;--border:#1e3a5f;--text:#e0e6f0;--muted:#64748b;--accent:#0ea5e9}
+  body{background:var(--bg);color:var(--text);font-family:'Segoe UI',sans-serif;min-height:100vh}
+  .navbar{background:#0d1525;border-bottom:1px solid var(--border)}
+  .navbar-brand{font-weight:700;color:var(--accent)!important;font-size:1.1rem}
+  .stat-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1.25rem;text-align:center}
+  .stat-num{font-size:2rem;font-weight:700;color:var(--accent)}
+  .stat-label{color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.05em}
+  .lab-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1.5rem;transition:.2s;cursor:pointer;text-decoration:none;display:block;color:inherit}
+  .lab-card:hover{border-color:var(--accent);box-shadow:0 0 20px rgba(14,165,233,.1);transform:translateY(-2px);color:inherit}
+  .diff-easy{color:#22c55e}.diff-medium{color:#f59e0b}.diff-hard{color:#ef4444}
+  .badge-diff{border-radius:20px;padding:.2rem .7rem;font-size:.75rem;font-weight:600}
+  .badge-easy{background:#14532d;color:#4ade80}.badge-medium{background:#78350f;color:#fbbf24}.badge-hard{background:#7f1d1d;color:#f87171}
+  .badge-cat{background:#1e293b;color:#94a3b8;border-radius:20px;padding:.2rem .7rem;font-size:.75rem}
+  .progress-bar-custom{height:6px;background:#1e293b;border-radius:3px;overflow:hidden}
+  .progress-fill{height:100%;background:linear-gradient(90deg,#0ea5e9,#3b82f6);border-radius:3px;transition:.5s}
+  .status-badge{border-radius:20px;padding:.15rem .6rem;font-size:.75rem}
+  .status-completed{background:#14532d;color:#4ade80}
+  .status-in_progress{background:#1e3a5f;color:#7dd3fc}
+  .status-none{background:#1e293b;color:#64748b}
+  .search-box{background:#111827;border:1px solid var(--border);color:var(--text);border-radius:8px}
+  .search-box:focus{background:#111827;border-color:var(--accent);color:var(--text);box-shadow:none}
+  .filter-btn{background:#1e293b;border:1px solid var(--border);color:var(--muted);border-radius:20px;padding:.2rem .8rem;font-size:.8rem;cursor:pointer;transition:.15s}
+  .filter-btn.active,.filter-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .toolbar-panel{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:1rem}
+  .section-title{font-size:1.05rem;font-weight:700;margin:0}
+  .section-subtitle{color:var(--muted);font-size:.85rem;margin:0}
+  .lab-card h5{line-height:1.35}
+  #loadingSpinner{display:flex;justify-content:center;align-items:center;min-height:200px}
+</style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg px-4">
+  <span class="navbar-brand"><i class="fa-solid fa-shield-halved me-2"></i>CyberRange</span>
+  <div class="ms-auto d-flex align-items-center gap-3">
+    <span class="text-muted small" id="userName"></span>
+    <button class="btn btn-sm btn-outline-secondary" onclick="logout()">
+      <i class="fa-solid fa-right-from-bracket me-1"></i>Đăng xuất
+    </button>
+  </div>
+</nav>
+
+<div class="container-fluid px-4 py-4">
+
+  <!-- Stats row -->
+  <div class="row g-3 mb-4" id="statsRow">
+    <div class="col-6 col-md-3">
+      <div class="stat-card"><div class="stat-num" id="statTotal">–</div><div class="stat-label">Tổng bài lab</div></div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card"><div class="stat-num" id="statDone" style="color:#22c55e">–</div><div class="stat-label">Đã hoàn thành</div></div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card"><div class="stat-num" id="statInProg" style="color:#f59e0b">–</div><div class="stat-label">Đang làm</div></div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card"><div class="stat-num" id="statScore" style="color:#a855f7">–</div><div class="stat-label">Tổng điểm</div></div>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="toolbar-panel d-flex flex-wrap gap-3 mb-4 align-items-center justify-content-between">
+    <div>
+      <h2 class="section-title">Bài thực hành</h2>
+      <p class="section-subtitle">Theo dõi tiến trình, điểm số và tiếp tục bài đang làm.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <input type="text" class="form-control search-box" style="max-width:260px" placeholder="🔍 Tìm bài lab..." id="searchInput" oninput="renderLabs()">
+      <select class="form-select search-box" style="max-width:180px" id="sortSelect" onchange="renderLabs()">
+        <option value="order">Sắp xếp mặc định</option>
+        <option value="difficulty">Theo độ khó</option>
+        <option value="score">Điểm cao trước</option>
+        <option value="progress">Tiến trình cao trước</option>
+      </select>
+      <div class="d-flex gap-2 flex-wrap" id="filterBtns">
+      <button class="filter-btn active" data-filter="all" onclick="setFilter('all',this)">Tất cả</button>
+      <button class="filter-btn" data-filter="easy" onclick="setFilter('easy',this)">Dễ</button>
+      <button class="filter-btn" data-filter="medium" onclick="setFilter('medium',this)">TB</button>
+      <button class="filter-btn" data-filter="hard" onclick="setFilter('hard',this)">Khó</button>
+      <button class="filter-btn" data-filter="completed" onclick="setFilter('completed',this)">Hoàn thành</button>
+      <button class="filter-btn" data-filter="todo" onclick="setFilter('todo',this)">Chưa làm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lab grid -->
+  <div id="loadingSpinner">
+    <div class="spinner-border text-info" role="status"><span class="visually-hidden">Loading...</span></div>
+  </div>
+  <div class="row g-3" id="labGrid" style="display:none!important"></div>
+  <div id="emptyState" class="text-center text-muted py-5 d-none">
+    <i class="fa-solid fa-inbox fa-3x mb-3 d-block" style="color:#1e293b"></i>
+    Không có bài lab nào phù hợp
+  </div>
+  <div id="errorState" class="alert alert-danger d-none"></div>
+
+</div>
+
+<script>
+const API = '';
+const token = localStorage.getItem('token');
+if (!token) location.href = '/';
+
+let allLabs = [];
+let activeFilter = 'all';
+
+document.getElementById('userName').textContent = localStorage.getItem('full_name') || localStorage.getItem('username');
+
+async function apiFetch(url, opts={}) {
+  const res = await fetch(API + url, {
+    headers: {'Authorization': `Bearer ${token}`, 'Content-Type':'application/json'},
+    ...opts
+  });
+  if (res.status === 401) { logout(); }
+  return res;
+}
+
+function logout() {
+  localStorage.clear();
+  location.href = '/';
+}
+
+function diffBadge(d) {
+  const map = {easy:'badge-easy',medium:'badge-medium',hard:'badge-hard'};
+  const label = {easy:'Dễ',medium:'TB',hard:'Khó'};
+  return `<span class="badge-diff ${map[d]||'badge-medium'}">${label[d]||d}</span>`;
+}
+
+function statusBadge(att) {
+  if (!att) return `<span class="status-badge status-none">Chưa làm</span>`;
+  if (att.status === 'completed') return `<span class="status-badge status-completed">✅ Hoàn thành</span>`;
+  return `<span class="status-badge status-in_progress">⏳ Đang làm</span>`;
+}
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+
+function setFilter(f, btn) {
+  activeFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderLabs();
+}
+
+function renderLabs() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  const sort = document.getElementById('sortSelect').value;
+  const grid = document.getElementById('labGrid');
+  const empty = document.getElementById('emptyState');
+
+  let labs = allLabs.filter(lab => {
+    const matchSearch = !q || (lab.title || '').toLowerCase().includes(q) ||
+                        (lab.category || '').toLowerCase().includes(q) ||
+                        (lab.description || '').toLowerCase().includes(q);
+    const att = lab.my_attempt;
+    const matchFilter =
+      activeFilter === 'all' ? true :
+      activeFilter === 'completed' ? att?.status === 'completed' :
+      activeFilter === 'todo' ? !att :
+      lab.difficulty === activeFilter;
+    return matchSearch && matchFilter;
+  });
+
+  const diffRank = {easy: 1, medium: 2, hard: 3};
+  labs.sort((a, b) => {
+    if (sort === 'difficulty') return (diffRank[a.difficulty] || 9) - (diffRank[b.difficulty] || 9);
+    if (sort === 'score') return (b.max_score || 0) - (a.max_score || 0);
+    if (sort === 'progress') {
+      const ap = a.my_attempt ? a.my_attempt.score / Math.max(a.max_score, 1) : 0;
+      const bp = b.my_attempt ? b.my_attempt.score / Math.max(b.max_score, 1) : 0;
+      return bp - ap;
+    }
+    return (a.order_index || 0) - (b.order_index || 0) || a.id - b.id;
+  });
+
+  if (!labs.length) {
+    grid.style.display = 'none';
+    empty.classList.remove('d-none');
+    return;
+  }
+  empty.classList.add('d-none');
+  grid.style.display = '';
+
+  grid.innerHTML = labs.map(lab => {
+    const att = lab.my_attempt;
+    const pct = att ? Math.round(att.score / Math.max(lab.max_score, 1) * 100) : 0;
+    const desc = lab.description || '';
+    return `
+    <div class="col-12 col-md-6 col-xl-4">
+      <a class="lab-card" href="/lab.html?lab=${lab.id}">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <div>${diffBadge(lab.difficulty)}</div>
+          <span class="badge-cat">${escapeHtml(lab.category)}</span>
+        </div>
+        <h5 class="mb-1 mt-2" style="font-size:1rem;font-weight:600">${escapeHtml(lab.title)}</h5>
+        <p class="text-muted small mb-3" style="line-height:1.4">${escapeHtml(desc.substring(0,100))}${desc.length>100?'...':''}</p>
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div class="d-flex gap-3 small text-muted">
+            <span><i class="fa-solid fa-flag me-1" style="color:#f59e0b"></i>${lab.flag_count} flag</span>
+            <span><i class="fa-solid fa-clock me-1"></i>${lab.time_limit_minutes}p</span>
+            <span><i class="fa-solid fa-star me-1" style="color:#a855f7"></i>${lab.max_score}đ</span>
+          </div>
+          ${statusBadge(att)}
+        </div>
+        ${att ? `
+        <div class="progress-bar-custom">
+          <div class="progress-fill" style="width:${pct}%"></div>
+        </div>
+        <div class="d-flex justify-content-between mt-1 small text-muted">
+          <span>${att.score}/${lab.max_score} điểm</span><span>${pct}%</span>
+        </div>` : ''}
+      </a>
+    </div>`;
+  }).join('');
+}
+
+async function loadLabs() {
+  try {
+    const res = await apiFetch('/api/labs');
+    if (!res.ok) throw new Error('Không tải được danh sách lab');
+    allLabs = await res.json();
+  } catch (err) {
+    document.getElementById('loadingSpinner').style.display = 'none';
+    const error = document.getElementById('errorState');
+    error.textContent = err.message || 'Không thể kết nối đến server';
+    error.classList.remove('d-none');
+    return;
+  }
+
+  // update stats
+  const done  = allLabs.filter(l => l.my_attempt?.status === 'completed').length;
+  const inProg = allLabs.filter(l => l.my_attempt?.status === 'in_progress').length;
+  const totalScore = allLabs.reduce((s,l) => s + (l.my_attempt?.score||0), 0);
+  document.getElementById('statTotal').textContent  = allLabs.length;
+  document.getElementById('statDone').textContent   = done;
+  document.getElementById('statInProg').textContent = inProg;
+  document.getElementById('statScore').textContent  = totalScore;
+
+  document.getElementById('loadingSpinner').style.display = 'none';
+  renderLabs();
+}
+
+loadLabs();
+
+window.addEventListener('pageshow', event => {
+  if (!event.persisted) return;
+  activeFilter = 'all';
+  document.getElementById('searchInput').value = '';
+  document.getElementById('sortSelect').value = 'order';
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector('.filter-btn[data-filter="all"]').classList.add('active');
+  document.getElementById('errorState').classList.add('d-none');
+  loadLabs();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+title: "NTU Mở rộng EX5: Server Hardening kiểu CyberAegis (Banner & Firewall)"
+description: "Khắc phục lộ thông tin qua banner Apache (ServerTokens) và áp baseline iptables, kiểm chứng kết quả."
+difficulty: easy
+category: Web Security
+max_score: 100
+time_limit_minutes: 45
+order_index: 35
+is_active: true
+
+objectives:
+  - "Phát hiện info disclosure qua HTTP banner (ServerTokens Full)"
+  - "Sửa cấu hình httpd và kiểm chứng"
+  - "Áp baseline iptables cho dịch vụ cần thiết"
+
+hints:
+  - "ServerTokens Full lộ phiên bản OS/module; đổi sang ProductOnly"
+  - "curl --head hiển thị header Server"
+  - "iptables -I INPUT ... -j ACCEPT để mở cổng cần thiết, mặc định deny"
+
+instructions: |
+  # EX5 — Server Hardening (CyberAegis style)
+
+  ## Bối cảnh (từ NTU Week3/4 CyberAegis)
+  Hai nhiệm vụ hardening điển hình: (1) Apache lộ banner chi tiết; (2) firewall iptables
+  cần baseline. Lab mô phỏng config + kiểm chứng bằng script (không cần dịch vụ thật).
+
+  ## Bước 1: Tạo cấu hình ban đầu (chưa an toàn)
+  ```bash
+  printf 'ServerTokens Full\nServerSignature On\n' > /tmp/httpd.conf
+  banner(){ grep -q '^ServerTokens ProductOnly' /tmp/httpd.conf && echo 'Server: Apache' || echo 'Server: Apache/2.4.6 (CentOS) OpenSSL/1.0.2k PHP/5.4'; }
+  echo "Banner hien tai:"; banner
+  ```
+
+  ## Bước 2: Khắc phục info disclosure
+  ```bash
+  sed -i 's/^ServerTokens Full/ServerTokens ProductOnly/' /tmp/httpd.conf
+  # mo phong restart + kiem tra
+  banner(){ grep -q '^ServerTokens ProductOnly' /tmp/httpd.conf && echo 'Server: Apache' || echo 'Server: Apache/2.4.6 (CentOS) ...'; }
+  echo "Banner sau khi sua:"; banner
+  [ "$(banner)" = "Server: Apache" ] && echo FLAG{ex05_servertokens_infoleak_fixed}
+  ```
+
+  ## Bước 3: Áp baseline iptables (mô phỏng ruleset)
+  ```bash
+  cat > /tmp/iptables.rules <<'EOF'
+  -P INPUT DROP
+  -A INPUT -i lo -j ACCEPT
+  -A INPUT -m state --state ESTABLISHED,RELATED -j ACCEPT
+  -A INPUT -p tcp --dport 22 -j ACCEPT
+  EOF
+  # yeu cau: mo HTTPS 443 cho dich vu web
+  echo '-A INPUT -p tcp --dport 443 -j ACCEPT' >> /tmp/iptables.rules
+  echo "Ruleset:"; cat /tmp/iptables.rules
+  grep -q -- '-P INPUT DROP' /tmp/iptables.rules && grep -q -- '--dport 443 -j ACCEPT' /tmp/iptables.rules && echo FLAG{ex05_iptables_baseline_applied}
+  ```
+
+  ## Phòng thủ
+  - Default-deny, chỉ mở cổng cần thiết; ẩn banner/version; tắt ServerSignature.
+  - Quản lý cấu hình bằng baseline (CIS), quét định kỳ, kiểm soát thay đổi.
+  - Map: hardening (CIS Benchmarks), giảm bề mặt tấn công.
+
+flags:
+  - description: "Khắc phục lộ banner ServerTokens"
+    value: "FLAG{ex05_servertokens_infoleak_fixed}"
+    points: 50
+  - description: "Áp baseline iptables"
+    value: "FLAG{ex05_iptables_baseline_applied}"
+    points: 50

@@ -1,0 +1,61 @@
+title: "Blue Team T4-01: Điều tra AWS CloudTrail"
+description: "Phân tích log CloudTrail giả lập để phát hiện tạo access key trái phép và tắt trail."
+difficulty: medium
+category: Forensics
+max_score: 100
+time_limit_minutes: 50
+order_index: 27
+is_active: true
+
+objectives:
+  - "Đọc sự kiện CloudTrail (eventName, userIdentity, sourceIP)"
+  - "Phát hiện hành vi leo thang: tạo access key cho user khác"
+  - "Phát hiện chống điều tra: StopLogging/DeleteTrail"
+
+hints:
+  - "Các API nhạy cảm: CreateAccessKey, StopLogging, DeleteTrail, PutUserPolicy"
+  - "So sánh sourceIPAddress với dải hợp lệ của tổ chức"
+  - "jq hoặc grep để lọc eventName"
+
+instructions: |
+  # Blue Team — AWS CloudTrail Investigation
+
+  ## Bối cảnh
+  Cảnh báo IAM bất thường. Bạn điều tra log CloudTrail để xác định kẻ tấn công đã
+  tạo access key trái phép và cố tắt logging nhằm xóa dấu vết.
+
+  ## Bước 1: Sinh log CloudTrail (JSON lines)
+  ```bash
+  cat > /tmp/cloudtrail.jsonl <<'EOF'
+  {"eventTime":"2026-05-23T03:01:00Z","eventName":"ConsoleLogin","userIdentity":{"userName":"devops"},"sourceIPAddress":"203.0.113.9","awsRegion":"ap-southeast-1"}
+  {"eventTime":"2026-05-23T03:02:11Z","eventName":"CreateAccessKey","userIdentity":{"userName":"devops"},"requestParameters":{"userName":"backup-svc"},"sourceIPAddress":"203.0.113.9"}
+  {"eventTime":"2026-05-23T03:03:40Z","eventName":"PutUserPolicy","userIdentity":{"userName":"devops"},"requestParameters":{"policyName":"AdminFull"},"sourceIPAddress":"203.0.113.9"}
+  {"eventTime":"2026-05-23T03:05:02Z","eventName":"StopLogging","userIdentity":{"userName":"devops"},"requestParameters":{"name":"org-trail"},"sourceIPAddress":"203.0.113.9"}
+  EOF
+  echo "Da sinh log."
+  ```
+
+  ## Bước 2: Phát hiện tạo access key trái phép
+  ```bash
+  grep -q '"eventName":"CreateAccessKey"' /tmp/cloudtrail.jsonl && \
+    grep CreateAccessKey /tmp/cloudtrail.jsonl | grep -q '"userName":"backup-svc"' && \
+    echo FLAG{bt07_rogue_accesskey_created}
+  ```
+
+  ## Bước 3: Phát hiện tắt CloudTrail
+  ```bash
+  grep -Eq '"eventName":"(StopLogging|DeleteTrail)"' /tmp/cloudtrail.jsonl && echo FLAG{bt07_disabled_trail_detected}
+  ```
+
+  ## Phòng thủ
+  - Bật CloudTrail đa region + log file validation + alarm trên StopLogging/DeleteTrail.
+  - IAM least privilege; MFA bắt buộc; phát hiện CreateAccessKey cho user khác.
+  - Map ATT&CK: T1098 (Account Manipulation), T1562.008 (Disable Cloud Logs).
+
+flags:
+  - description: "Phát hiện tạo access key trái phép"
+    value: "FLAG{bt07_rogue_accesskey_created}"
+    points: 50
+  - description: "Phát hiện tắt CloudTrail"
+    value: "FLAG{bt07_disabled_trail_detected}"
+    points: 50

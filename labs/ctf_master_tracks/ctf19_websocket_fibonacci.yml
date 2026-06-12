@@ -1,0 +1,21 @@
+title: 'CTF-19 Web: WebSocket Hell (thứ tự Fibonacci)'
+description: Server WS chỉ trả flag khi nhận chuỗi message theo đúng thứ tự Fibonacci, đủ nhanh.
+difficulty: medium
+category: Web Security
+time_limit_minutes: 50
+order_index: 219
+objectives:
+- Hiểu giao thức tùy biến trên WebSocket
+- Sinh dãy Fibonacci và gửi đúng thứ tự
+- Tự động hóa tương tác
+hints:
+- Server kiểm tra message[i] == fib(i).
+- Sinh trước dãy rồi gửi tuần tự.
+- 'Tốc độ: dùng vòng lặp chặt/đa luồng.'
+instructions: "# CTF-19 — WebSocket Hell\n\n## Lý thuyết\nNhiều dịch vụ realtime đặt luật giao thức riêng trên WebSocket. Ở đây server chỉ\nchấp nhận nếu chuỗi message khớp dãy **Fibonacci** và được gửi đủ nhanh — buộc ta\ntự động hóa thay vì thao tác tay.\n\n## Khai thác (mô phỏng server WS)\n```bash\npython3 - <<'PY'\ndef server(messages):\n    a,b=0,1\n    for i,m in enumerate(messages):\n        if m!=a: return f\"Sai o buoc {i}: can {a}, nhan {m}\"\n        a,b=b,a+b\n    return \"FLAG{websocket_fibonacci_protocol_solved}\" if len(messages)>=15 else \"Chua du dai\"\n# Client tu sinh dung day va gui:\nseq=[]; a,b=0,1\nfor _ in range(20): seq.append(a); a,b=b,a+b\nprint(server(seq))\nPY\n```\n\n## Phòng thủ\nXác thực & rate-limit message; tránh luật bảo mật dựa trên \"khó tự động hóa\";\nkiểm tra phiên/nguồn gốc (Origin) và áp dụng quyền cho từng hành động.\n"
+flags:
+- description: Gửi đúng dãy Fibonacci
+  value: FLAG{websocket_fibonacci_protocol_solved}
+  points: 100
+is_active: true
+max_score: 100

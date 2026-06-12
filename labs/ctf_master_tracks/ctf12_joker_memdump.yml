@@ -1,0 +1,60 @@
+title: 'CTF-12 Reverse: The Joker (dump memory trước khi tự xóa)'
+description: Binary in flag rồi tự xóa khỏi bộ nhớ; cần dump/đọc trước thời điểm xóa.
+difficulty: medium
+category: Reverse Engineering
+time_limit_minutes: 55
+order_index: 212
+objectives:
+- Hiểu anti-forensics tự hủy
+- Đặt breakpoint/đọc trước khi giải phóng
+- Trích flag từ vùng nhớ tạm
+hints:
+- Đặt breakpoint ngay sau khi flag được dựng.
+- Dùng gdb dump memory hoặc đọc /proc/<pid>/mem.
+- 'Tốc độ quan trọng: flag tồn tại rất ngắn.'
+instructions: '# CTF-12 — The Joker
+
+
+  ## Lý thuyết
+
+  Malware/CTF thường dựng secret trong RAM rồi `memset(0)` để xóa dấu vết. Nếu ta
+
+  chặn ngay sau khi secret hình thành (breakpoint, hook, đọc `/proc/pid/mem`), vẫn
+
+  lấy được trước khi nó bị wipe.
+
+
+  ## Khai thác (mô phỏng cửa sổ thời gian)
+
+  ```bash
+
+  python3 - <<''PY''
+
+  buf=bytearray(b"FLAG{dump_memory_before_self_destruct}")
+
+  captured=bytes(buf)            # "breakpoint": doc TRUOC khi xoa
+
+  for i in range(len(buf)): buf[i]=0     # binary tu wipe
+
+  print("RAM sau wipe:", bytes(buf)[:8], "...")
+
+  print("Da bat duoc:", captured.decode())
+
+  PY
+
+  ```
+
+
+  ## Phòng thủ
+
+  Anti-forensics không bảo vệ dữ liệu trước kẻ có quyền debug. Để bảo vệ thật: không
+
+  giữ secret dạng plaintext trong RAM lâu, dùng mlock + zeroization, và bảo vệ tiến trình.
+
+  '
+flags:
+- description: Bắt flag trước khi bị wipe
+  value: FLAG{dump_memory_before_self_destruct}
+  points: 100
+is_active: true
+max_score: 100

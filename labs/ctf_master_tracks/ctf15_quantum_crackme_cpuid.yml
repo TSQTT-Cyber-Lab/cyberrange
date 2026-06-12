@@ -1,0 +1,21 @@
+title: 'CTF-15 Reverse: Quantum Crackme (CPUID gating)'
+description: Binary chỉ in flag khi CPUID/feature flag khớp; patch điều kiện để bỏ qua.
+difficulty: hard
+category: Reverse Engineering
+time_limit_minutes: 70
+order_index: 215
+objectives:
+- Hiểu anti-VM/anti-analysis qua CPUID
+- Tìm và đảo điều kiện kiểm tra
+- Patch nhánh để in flag
+hints:
+- Tìm lệnh cpuid / so sánh vendor string.
+- Patch jz/jnz hoặc force return true.
+- Mô phỏng feature check trong Python.
+instructions: "# CTF-15 — Quantum Crackme\n\n## Lý thuyết\nAnti-analysis: binary đọc `CPUID` (vendor/feature) và chỉ chạy đúng trên môi trường\nnhất định (chống chạy trong VM/sandbox). Cách giải: tìm điều kiện rồi **patch**\nnhánh (đảo `jz`/`jnz`, hoặc ép hàm check trả `true`).\n\n## Khai thác (mô phỏng + patch điều kiện)\n```bash\npython3 - <<'PY'\ndef cpuid_check():            # nguyen ban: chi true tren CPU \"quantum\" (khong ton tai)\n    return False\n# PATCH: ep tra ve True (tuong duong sua jz->jmp trong binary)\ncpuid_check = lambda: True\nif cpuid_check():\n    print(\"FLAG{patch_cpuid_feature_gate_bypass}\")\nelse:\n    print(\"Unsupported CPU\")\nPY\n```\n\n## Phòng thủ\nCPUID gating chỉ là rào cản phân tích, không phải kiểm soát bảo mật; kẻ tấn công\ncó thể patch. Bảo vệ thật cần ký số + kiểm tra toàn vẹn phía server.\n"
+flags:
+- description: Patch điều kiện CPUID
+  value: FLAG{patch_cpuid_feature_gate_bypass}
+  points: 100
+is_active: true
+max_score: 100

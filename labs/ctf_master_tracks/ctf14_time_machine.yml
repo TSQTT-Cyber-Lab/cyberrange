@@ -1,0 +1,56 @@
+title: 'CTF-14 Reverse: The Time Machine (time_t rollback)'
+description: Flag bị XOR bằng giá trị time_t; đặt time về 0 (epoch) để tái tạo key.
+difficulty: medium
+category: Reverse Engineering
+time_limit_minutes: 45
+order_index: 214
+objectives:
+- Hiểu time_t và epoch 1970
+- Patch/ép time() = 0
+- Khôi phục key cố định
+hints:
+- Key phụ thuộc time() -> đặt về hằng số đã biết.
+- faketime / libfaketime hoặc patch syscall.
+- Epoch 0 = 1970-01-01.
+instructions: '# CTF-14 — The Time Machine
+
+
+  ## Lý thuyết
+
+  Tương tự The Mimic nhưng key = `time_t` cụ thể. Nếu binary mong đợi chạy tại một
+
+  mốc thời gian (hoặc bị rollback về epoch 0), key trở nên biết trước.
+
+
+  ## Khai thác
+
+  ```bash
+
+  python3 - <<''PY''
+
+  T=0                                   # epoch (faketime "1970-01-01")
+
+  key=(T & 0xff) or 0x42                 # vi du key dan xuat tu time_t
+
+  flag=b"FLAG{patch_time_to_zero_epoch_xor}"
+
+  ct=bytes(b ^ key for b in flag)
+
+  print(bytes(b ^ key for b in ct).decode())   # T=0 -> key biet truoc
+
+  PY
+
+  ```
+
+
+  ## Phòng thủ
+
+  Đồng hồ hệ thống không phải bí mật và có thể bị rollback. Đừng phái sinh khóa từ thời gian.
+
+  '
+flags:
+- description: Tái tạo key XOR bằng time=0
+  value: FLAG{patch_time_to_zero_epoch_xor}
+  points: 100
+is_active: true
+max_score: 100

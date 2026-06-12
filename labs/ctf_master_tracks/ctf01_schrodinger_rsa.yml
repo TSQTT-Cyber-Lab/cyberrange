@@ -1,0 +1,91 @@
+title: 'CTF-01 Crypto: Schrödinger''s RSA'
+description: RSA mà modulus n lại là số nguyên tố. Khi n nguyên tố, phi(n)=n-1 và bài toán sụp đổ hoàn toàn.
+difficulty: medium
+category: Cryptography
+time_limit_minutes: 45
+order_index: 201
+objectives:
+- Hiểu vai trò của phi(n) trong RSA
+- Nhận ra n nguyên tố làm phi(n)=n-1
+- Tự tính khóa riêng d và giải mã ciphertext
+hints:
+- Kiểm tra n có phải số nguyên tố không (Miller-Rabin).
+- Nếu n nguyên tố thì phi(n) = n - 1.
+- d = e^{-1} mod (n-1); flag = pow(c, d, n).
+instructions: '# CTF-01 — Schrödinger''s RSA
+
+
+  ## Lý thuyết
+
+  RSA an toàn vì tính `phi(n)` đòi hỏi phân tích `n = p*q`. Nếu kẻ ra đề lỡ chọn `n`
+
+  là **số nguyên tố**, thì `phi(n) = n - 1` tính được ngay, và toàn bộ hệ sụp đổ.
+
+
+  ## Bước 1: Sinh thử thách (giả lập server)
+
+  ```bash
+
+  python3 - <<''PY''
+
+  from sympy import nextprime
+
+  import random
+
+  n = nextprime(random.getrandbits(512))   # n NGUYEN TO (lỗi thiết kế)
+
+  e = 65537
+
+  flag = b"FLAG{rsa_prime_modulus_phi_is_n_minus_1}"
+
+  m = int.from_bytes(flag, "big")
+
+  c = pow(m, e, n)
+
+  open("/tmp/rsa_chall.txt","w").write(f"{n}\n{e}\n{c}\n")
+
+  print("Đã tạo /tmp/rsa_chall.txt (n,e,c)")
+
+  PY
+
+  ```
+
+
+  ## Bước 2: Khai thác
+
+  ```bash
+
+  python3 - <<''PY''
+
+  from sympy import isprime
+
+  n,e,c = [int(x) for x in open("/tmp/rsa_chall.txt").read().split()]
+
+  assert isprime(n), "n khong nguyen to -> can phuong phap khac"
+
+  phi = n - 1                      # vi n nguyen to
+
+  d = pow(e, -1, phi)
+
+  m = pow(c, d, n)
+
+  print(m.to_bytes((m.bit_length()+7)//8, "big").decode())
+
+  PY
+
+  ```
+
+
+  ## Phòng thủ
+
+  Luôn sinh `n = p*q` với hai số nguyên tố lớn **khác nhau**; kiểm tra `n` hợp số,
+
+  `p != q`, và độ dài bit đủ (>= 2048). Dùng thư viện chuẩn (`cryptography`) thay vì tự cài.
+
+  '
+flags:
+- description: Giải mã RSA khi n nguyên tố
+  value: FLAG{rsa_prime_modulus_phi_is_n_minus_1}
+  points: 100
+is_active: true
+max_score: 100

@@ -1,0 +1,69 @@
+title: "Blue Team T2-04: Điều tra Kerberos Service Ticket bất thường (Kerberoasting)"
+description: "Phân tích Event 4769 để phát hiện yêu cầu service ticket RC4 hàng loạt (dấu hiệu Kerberoasting)."
+difficulty: medium
+category: Forensics
+max_score: 100
+time_limit_minutes: 55
+order_index: 24
+is_active: true
+
+objectives:
+  - "Hiểu Event 4769 và ý nghĩa loại mã hóa ticket (0x17=RC4, 0x12=AES256)"
+  - "Phát hiện một tài khoản yêu cầu nhiều SPN trong thời gian ngắn"
+  - "Nhận diện ticket RC4 bất thường liên quan Kerberoasting"
+
+hints:
+  - "Ticket Encryption 0x17 (RC4) thường bị lạm dụng để crack offline"
+  - "Một user yêu cầu nhiều ServiceName khác nhau trong ít phút là bất thường"
+  - "Đếm số 4769 theo AccountName"
+
+instructions: |
+  # Blue Team — Kerberoasting Detection
+
+  ## Bối cảnh
+  Bạn điều tra dấu hiệu Kerberoasting: một tài khoản người dùng bỗng yêu cầu nhiều
+  service ticket (4769) với mã hóa RC4 để mang đi crack offline.
+
+  ## Bước 1: Sinh log 4769
+  ```bash
+  cat > /tmp/krb_4769.log <<'EOF'
+  2026-05-20T10:00:01Z 4769 Account=web.svc Service=HTTP/web01 TicketEncryption=0x12 Client=10.10.20.5
+  2026-05-20T10:31:10Z 4769 Account=hr.user Service=MSSQLSvc/sql01 TicketEncryption=0x17 Client=10.10.30.77
+  2026-05-20T10:31:12Z 4769 Account=hr.user Service=HTTP/intranet TicketEncryption=0x17 Client=10.10.30.77
+  2026-05-20T10:31:14Z 4769 Account=hr.user Service=CIFS/filesrv TicketEncryption=0x17 Client=10.10.30.77
+  2026-05-20T10:31:17Z 4769 Account=hr.user Service=MSSQLSvc/sql02 TicketEncryption=0x17 Client=10.10.30.77
+  2026-05-20T10:31:19Z 4769 Account=hr.user Service=LDAP/dc01 TicketEncryption=0x17 Client=10.10.30.77
+  EOF
+  echo "Da sinh log 4769."
+  ```
+
+  ## Bước 2: Phát hiện ticket RC4 + 1 user nhiều SPN
+  ```bash
+  echo "So SPN theo account:"
+  awk '/4769/{print $3}' /tmp/krb_4769.log | sort | uniq -c | sort -rn
+  TOP=$(awk '/4769/{print $3}' /tmp/krb_4769.log | sort | uniq -c | sort -rn | head -1)
+  echo "$TOP"
+  # nhieu: account yeu cau >=4 SPN voi RC4
+  CNT=$(grep "Account=hr.user" /tmp/krb_4769.log | grep -c "TicketEncryption=0x17")
+  [ "$CNT" -ge 4 ] && echo FLAG{bt04_kerberoast_rc4_detected}
+  ```
+
+  ## Bước 3: Xác nhận SPN request bất thường
+  ```bash
+  DISTINCT=$(grep "Account=hr.user" /tmp/krb_4769.log | grep -oE 'Service=[^ ]+' | sort -u | wc -l)
+  echo "So SPN khac nhau boi hr.user: $DISTINCT"
+  [ "$DISTINCT" -ge 4 ] && echo FLAG{bt04_anomalous_spn_request}
+  ```
+
+  ## Phòng thủ
+  - Vô hiệu hóa RC4, ép AES; dùng mật khẩu service account dài/ngẫu nhiên (gMSA).
+  - Cảnh báo khi 1 account yêu cầu nhiều SPN/RC4 trong thời gian ngắn.
+  - Map ATT&CK: T1558.003 (Kerberoasting), T1078 (Valid Accounts).
+
+flags:
+  - description: "Phát hiện ticket RC4 hàng loạt"
+    value: "FLAG{bt04_kerberoast_rc4_detected}"
+    points: 50
+  - description: "Xác nhận yêu cầu SPN bất thường"
+    value: "FLAG{bt04_anomalous_spn_request}"
+    points: 50

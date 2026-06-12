@@ -1,0 +1,70 @@
+title: "Blue Team T5-02: Giám sát mạng OT — Thiết bị giả mạo & C2 ra ngoài"
+description: "Phân tích log kết nối mạng OT để phát hiện thiết bị lạ và kết nối C2 ra Internet từ vùng OT."
+difficulty: hard
+category: Network Analysis
+max_score: 100
+time_limit_minutes: 60
+order_index: 30
+is_active: true
+
+objectives:
+  - "Đối chiếu thiết bị quan sát được với inventory OT"
+  - "Phát hiện thiết bị (MAC/IP) lạ xuất hiện trong vùng OT"
+  - "Phát hiện kết nối ra Internet từ vùng OT (vi phạm cô lập)"
+
+hints:
+  - "Vùng OT phải air-gapped: mọi kết nối ra IP public là bất thường"
+  - "So sánh IP/MAC quan sát được với inventory"
+  - "IP public = không thuộc 10/8, 172.16/12, 192.168/16"
+
+instructions: |
+  # Blue Team — OT Network Monitoring
+
+  ## Bối cảnh
+  Vùng OT lẽ ra cô lập với Internet. Bạn rà log giám sát để phát hiện thiết bị lạ
+  và bất kỳ kết nối C2 ra ngoài — dấu hiệu vùng OT đã bị xâm nhập.
+
+  ## Bước 1: Sinh log kết nối + inventory OT
+  ```bash
+  cat > /tmp/ot_conn.log <<'EOF'
+  2026-05-23T12:00Z src=10.20.10.5 dst=10.20.10.50 proto=modbus
+  2026-05-23T12:01Z src=10.20.10.6 dst=10.20.10.51 proto=s7comm
+  2026-05-23T12:05Z src=10.20.10.88 dst=185.92.44.10 proto=tls sni=update.badcdn.net
+  2026-05-23T12:06Z src=10.20.10.88 dst=10.20.10.50 proto=modbus
+  EOF
+  cat > /tmp/ot_inventory.csv <<'EOF'
+  ip,role
+  10.20.10.5,HMI
+  10.20.10.6,EWS
+  10.20.10.50,PLC-Valve
+  10.20.10.51,PLC-Pump
+  EOF
+  echo "Da sinh log OT."
+  ```
+
+  ## Bước 2: Phát hiện thiết bị lạ ngoài inventory
+  ```bash
+  SRC=$(grep -oE 'src=10\.20\.10\.[0-9]+' /tmp/ot_conn.log | cut -d= -f2 | sort -u)
+  for ip in $SRC; do grep -q "^$ip," /tmp/ot_inventory.csv || echo "Thiet bi la: $ip"; done
+  echo "$SRC" | grep -q '10.20.10.88' && echo FLAG{bt10_rogue_ot_device_found}
+  ```
+
+  ## Bước 3: Phát hiện C2 ra Internet từ OT
+  ```bash
+  echo "Ket noi ra IP public tu OT:"
+  grep -E 'dst=' /tmp/ot_conn.log | grep -vE 'dst=(10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)'
+  grep -qE 'dst=185\.92\.44\.10' /tmp/ot_conn.log && echo FLAG{bt10_external_c2_from_ot}
+  ```
+
+  ## Phòng thủ
+  - Air-gap/diode dữ liệu cho OT; chặn mọi egress ra Internet.
+  - NAC + inventory bắt buộc; cảnh báo thiết bị mới và SNI lạ.
+  - Map ATT&CK for ICS: T0883 (Internet Accessible Device), T0884 (Connection Proxy).
+
+flags:
+  - description: "Phát hiện thiết bị OT giả mạo"
+    value: "FLAG{bt10_rogue_ot_device_found}"
+    points: 50
+  - description: "Phát hiện C2 ra ngoài từ OT"
+    value: "FLAG{bt10_external_c2_from_ot}"
+    points: 50

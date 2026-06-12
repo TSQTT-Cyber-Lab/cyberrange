@@ -1,0 +1,63 @@
+title: "OWASP 2025 A04: Cryptographic Failures - Weak Hash & Secret Storage"
+description: >
+  Khai thac viec luu mat khau bang hash yeu va luu secret dang ro.
+difficulty: medium
+category: Cryptography
+max_score: 100
+time_limit_minutes: 60
+order_index: 104
+is_active: true
+objectives:
+  - "Nhan dien MD5 unsalted password hash"
+  - "Crack hash bang wordlist"
+  - "Tim secret dang plaintext trong file backup"
+hints:
+  - "Hash MD5 cua password pho bien co the crack offline"
+  - "Dung python hashlib neu john khong can thiet"
+  - "Tim chuoi FLAG trong backup"
+instructions: |
+  ## Buoc 1: Tao du lieu bi ma hoa yeu
+
+  ```bash
+  mkdir -p /tmp/crypto_fail
+  cat > /tmp/crypto_fail/users.csv <<'EOF'
+  username,password_md5
+  admin,0192023a7bbd73250516f069df18b500
+  EOF
+  cat > /tmp/crypto_fail/backup.txt <<'EOF'
+  payment_api_key=FLAG{a04_plaintext_secret_storage}
+  EOF
+  printf "password\n123456\nadmin123\nqwerty\n" > /tmp/crypto_fail/wordlist.txt
+  ```
+
+  ## Buoc 2: Crack hash
+
+  ```bash
+  python3 - <<'PY'
+  import hashlib
+  target = "0192023a7bbd73250516f069df18b500"
+  for word in open("/tmp/crypto_fail/wordlist.txt"):
+      word = word.strip()
+      if hashlib.md5(word.encode()).hexdigest() == target:
+          print("password =", word)
+          print("FLAG{a04_md5_password_cracked}")
+  PY
+  ```
+
+  ## Buoc 3: Tim secret dang ro
+
+  ```bash
+  grep -R "FLAG" /tmp/crypto_fail
+  ```
+
+  ## Phong thu
+
+  Dung Argon2/bcrypt/scrypt voi salt rieng, khong luu secret trong backup/log, bat TLS va quan ly khoa bang secret manager.
+flags:
+  - description: "Crack duoc MD5 password hash"
+    value: "FLAG{a04_md5_password_cracked}"
+    points: 50
+  - description: "Tim thay secret dang plaintext"
+    value: "FLAG{a04_plaintext_secret_storage}"
+    points: 50
+

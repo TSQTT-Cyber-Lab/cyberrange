@@ -1,0 +1,38 @@
+# Runtime data
+data/
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal*
+*.bak
+
+# Local credentials and answer material
+acc.txt
+FLAGS_all.txt
+FLAGS_answer_key.txt
+
+# Archives and large generated bundles
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Frontend dependencies/build output
+node_modules/
+dist/
+build/
+
+# Local editor/tool state
+.vscode/
+.claude/
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db

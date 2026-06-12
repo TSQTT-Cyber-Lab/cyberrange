@@ -1,0 +1,63 @@
+title: "OWASP 2025 A06: Insecure Design - Missing Rate Limit"
+description: >
+  Phan tich thiet ke reset OTP khong co rate limit, lockout va expiry dung cach.
+difficulty: medium
+category: Web Security
+max_score: 100
+time_limit_minutes: 60
+order_index: 106
+is_active: true
+objectives:
+  - "Phan biet loi thiet ke va loi implementation"
+  - "Khai thac OTP ngan khong rate limit"
+  - "De xuat control: rate limit, lockout, expiry, risk-based auth"
+hints:
+  - "OTP chi co 3 chu so"
+  - "Khong co gioi han so lan thu"
+  - "Bruteforce 000 den 999"
+instructions: |
+  ## Boi canh
+
+  He thong reset mat khau dung OTP 3 chu so va cho thu vo han. Day la loi thiet ke: ngay ca code chay dung y do, thiet ke van khong an toan.
+
+  ## Buoc 1: Tao logic OTP loi
+
+  ```bash
+  cat > /tmp/insecure_design_otp.py <<'PY'
+  import random
+  random.seed(42)
+  otp = f"{random.randint(0, 999):03d}"
+  print("OTP issued for victim (hidden in real system)")
+  def verify(code):
+      return code == otp
+  for i in range(1000):
+      guess = f"{i:03d}"
+      if verify(guess):
+          print("guessed", guess)
+          print("FLAG{a06_otp_bruteforce_no_rate_limit}")
+          break
+  PY
+  python3 /tmp/insecure_design_otp.py
+  ```
+
+  ## Buoc 2: Viet design guard
+
+  ```bash
+  python3 - <<'PY'
+  controls = ["6+ digit OTP", "short expiry", "rate limit", "account lockout", "alerting"]
+  print("\\n".join(controls))
+  print("FLAG{a06_secure_design_controls_defined}")
+  PY
+  ```
+
+  ## Phong thu
+
+  Dua threat modeling vao giai doan design. Khong chi test payload; phai test abuse case va business logic.
+flags:
+  - description: "Bruteforce OTP do thieu rate limit"
+    value: "FLAG{a06_otp_bruteforce_no_rate_limit}"
+    points: 50
+  - description: "Dinh nghia control thiet ke an toan"
+    value: "FLAG{a06_secure_design_controls_defined}"
+    points: 50
+

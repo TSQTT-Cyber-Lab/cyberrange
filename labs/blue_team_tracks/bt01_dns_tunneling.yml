@@ -1,0 +1,81 @@
+title: "Blue Team T1-04: Phát hiện DNS Tunneling bằng thống kê log"
+description: "Phân tích log truy vấn DNS để phát hiện kênh exfiltration ẩn qua subdomain dài/entropy cao."
+difficulty: medium
+category: Network Analysis
+max_score: 100
+time_limit_minutes: 50
+order_index: 21
+is_active: true
+
+objectives:
+  - "Hiểu nguyên lý DNS tunneling và dấu hiệu thống kê"
+  - "Phát hiện domain bất thường dựa trên độ dài/tần suất truy vấn"
+  - "Ước lượng khối lượng dữ liệu bị rò rỉ"
+
+hints:
+  - "Subdomain tunneling thường rất dài và ngẫu nhiên (entropy cao)"
+  - "Đếm số truy vấn theo domain cấp 2: awk/sort/uniq -c"
+  - "Một domain chiếm áp đảo số truy vấn TXT/NULL là dấu hiệu nghi vấn"
+
+instructions: |
+  # Blue Team — Phát hiện DNS Tunneling
+
+  ## Bối cảnh
+  SOC nghi ngờ một máy nội bộ đang exfiltrate dữ liệu qua DNS. Bạn được cấp log
+  truy vấn DNS giả lập để xác định domain tunneling và ước lượng lưu lượng.
+
+  ## Bước 1: Sinh log DNS mẫu
+  ```bash
+  python3 - <<'PY'
+  import random, base64, os
+  random.seed(7)
+  normal = ["google.com","windowsupdate.com","office365.com","github.com","ubuntu.com"]
+  lines = []
+  ts = 1716000000
+  # traffic bình thường
+  for _ in range(400):
+      ts += random.randint(1,5)
+      d = random.choice(normal)
+      lines.append(f"{ts} 10.10.20.15 query A {random.choice(['www','api','cdn'])}.{d}")
+  # kênh tunneling: subdomain dài, ngẫu nhiên, cùng 1 domain, bản ghi TXT
+  C2 = "sync-telemetry.net"
+  for _ in range(220):
+      ts += 1
+      blob = base64.b32encode(os.urandom(20)).decode().lower().strip("=")
+      lines.append(f"{ts} 10.10.20.15 query TXT {blob}.{C2}")
+  random.shuffle(lines)
+  open("/tmp/dns_queries.log","w").write("\n".join(lines))
+  print("Đã sinh", len(lines), "dòng vào /tmp/dns_queries.log")
+  PY
+  ```
+
+  ## Bước 2: Thống kê domain cấp 2 nghi vấn
+  ```bash
+  awk '{n=split($5,a,"."); print a[n-1]"."a[n]}' /tmp/dns_queries.log | sort | uniq -c | sort -rn | head
+  ```
+  Domain chiếm số truy vấn áp đảo và toàn bản ghi TXT chính là kênh tunneling.
+  Lấy flag thứ nhất (thay <domain> bằng domain bạn tìm được):
+  ```bash
+  test "$(awk '{n=split($5,a,"."); print a[n-1]"."a[n]}' /tmp/dns_queries.log | sort | uniq -c | sort -rn | head -1 | awk '{print $2}')" = "sync-telemetry.net" && echo FLAG{bt01_dns_tunnel_domain_found}
+  ```
+
+  ## Bước 3: Ước lượng khối lượng exfil
+  Mỗi truy vấn TXT mang ~20 byte payload. Đếm số truy vấn tới domain nghi vấn:
+  ```bash
+  COUNT=$(grep -c "sync-telemetry.net" /tmp/dns_queries.log)
+  echo "So truy van tunneling: $COUNT"
+  [ "$COUNT" -ge 200 ] && echo FLAG{bt01_exfil_volume_flagged}
+  ```
+
+  ## Phòng thủ
+  - Cảnh báo khi 1 domain chiếm tỷ lệ TXT/NULL bất thường hoặc entropy subdomain cao.
+  - Giới hạn DNS ra ngoài qua resolver nội bộ; chặn domain mới đăng ký.
+  - Map ATT&CK: T1071.004 (DNS), T1048 (Exfiltration Over Alternative Protocol).
+
+flags:
+  - description: "Xác định đúng domain tunneling"
+    value: "FLAG{bt01_dns_tunnel_domain_found}"
+    points: 50
+  - description: "Phát hiện khối lượng exfil bất thường"
+    value: "FLAG{bt01_exfil_volume_flagged}"
+    points: 50

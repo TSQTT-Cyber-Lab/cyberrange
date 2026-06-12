@@ -1,0 +1,69 @@
+title: "NTU Mở rộng EX3: MariaDB Brute-Force Detection & Hardening"
+description: "Phát hiện tấn công brute-force vào MariaDB 3306, audit quyền user yếu và đề xuất cấu hình an toàn."
+difficulty: medium
+category: Network Analysis
+max_score: 100
+time_limit_minutes: 50
+order_index: 33
+is_active: true
+
+objectives:
+  - "Phát hiện brute-force đăng nhập MariaDB từ log"
+  - "Audit user/grant yếu (root@'%', GRANT ALL)"
+  - "Đề xuất hardening cho dịch vụ DB"
+
+hints:
+  - "Nhiều Access denied liên tiếp từ 1 IP = brute-force"
+  - "root cho phép từ '%' (mọi host) là rủi ro cao"
+  - "Đếm số lần thất bại theo host"
+
+instructions: |
+  # EX3 — MariaDB Brute-Force & Hardening
+
+  ## Bối cảnh (từ NTU Week1-12/14)
+  Kẻ tấn công dùng `nmap mysql-brute` với rockyou nhắm MariaDB `10.0.2.5:3306`.
+  Bạn phân tích log xác thực và audit cấu hình quyền.
+
+  ## Bước 1: Sinh log xác thực MariaDB + bảng quyền
+  ```bash
+  python3 - <<'PY'
+  lines=[]
+  ts=0
+  for _ in range(40):
+      ts+=1; lines.append(f"2026-05-25T09:00:{ts:02d} [Warning] Access denied for user 'root'@'10.0.2.4' (using password: YES)")
+  lines.append("2026-05-25T09:01:30 [Note] Access granted for user 'root'@'10.0.2.4'")
+  open("/tmp/mysql_auth.log","w").write("\n".join(lines))
+  open("/tmp/mysql_grants.txt","w").write(
+    "GRANT ALL PRIVILEGES ON *.* TO 'root'@'%' IDENTIFIED BY 'cyber1234' WITH GRANT OPTION;\n"
+    "GRANT SELECT ON app.* TO 'report'@'10.0.2.6';\n")
+  print("ok")
+  PY
+  ```
+
+  ## Bước 2: Phát hiện brute-force
+  ```bash
+  echo "So lan Access denied theo host:"
+  grep "Access denied" /tmp/mysql_auth.log | grep -oE "'root'@'[0-9.]+'" | sort | uniq -c
+  CNT=$(grep -c "Access denied for user 'root'@'10.0.2.4'" /tmp/mysql_auth.log)
+  echo "fails=$CNT"
+  [ "$CNT" -ge 20 ] && grep -q "Access granted for user 'root'@'10.0.2.4'" /tmp/mysql_auth.log && echo FLAG{ex03_mysql_bruteforce_detected}
+  ```
+
+  ## Bước 3: Audit quyền yếu
+  ```bash
+  grep -E "TO 'root'@'%'.*WITH GRANT OPTION" /tmp/mysql_grants.txt && echo "=> root mo tu moi host, rui ro cao"
+  grep -Eq "TO 'root'@'%'" /tmp/mysql_grants.txt && echo FLAG{ex03_weak_db_grant_found}
+  ```
+
+  ## Phòng thủ
+  - Bind 3306 nội bộ, firewall theo allowlist; bỏ `root'@'%'`, dùng mật khẩu mạnh.
+  - Bật `max_connect_errors`, fail2ban cho 3306; cảnh báo brute-force.
+  - Map ATT&CK: T1110 (Brute Force), T1078 (Valid Accounts).
+
+flags:
+  - description: "Phát hiện brute-force MariaDB"
+    value: "FLAG{ex03_mysql_bruteforce_detected}"
+    points: 50
+  - description: "Phát hiện quyền DB yếu"
+    value: "FLAG{ex03_weak_db_grant_found}"
+    points: 50

@@ -1,0 +1,21 @@
+title: 'CTF-20 Pwn: The Silent Exploit (timing side-channel)'
+description: So sánh chuỗi không hằng số làm rò rỉ flag qua thời gian phản hồi từng ký tự.
+difficulty: hard
+category: Binary Exploitation
+time_limit_minutes: 75
+order_index: 220
+objectives:
+- Hiểu non-constant-time comparison
+- Đo thời gian để suy luận từng ký tự đúng
+- Khôi phục toàn bộ flag
+hints:
+- So sánh dừng ở ký tự sai đầu tiên -> đúng nhiều = lâu hơn.
+- Đo nhiều lần, lấy trung vị để giảm nhiễu.
+- Khôi phục tham lam từng ký tự.
+instructions: "# CTF-20 — The Silent Exploit\n\n## Lý thuyết\nHàm so sánh `==` dừng ngay khi gặp byte khác nhau → đúng càng nhiều tiền tố,\nthời gian càng lâu. Đo timing rò rỉ flag từng ký tự (timing attack) — kể cả khi\nchương trình \"im lặng\" (không in gì).\n\n## Khai thác (oracle timing mô phỏng, tất định)\n```bash\npython3 - <<'PY'\nimport string\nSECRET=\"FLAG{timing_attack_leaks_secret_byte}\"\nALPHA=string.ascii_letters+string.digits+\"{}_\"\ndef oracle_time(guess):                 # thoi gian ~ so ky tu dung dau\n    t=0\n    for a,b in zip(guess,SECRET):\n        if a!=b: break\n        t+=1\n    return t                             # cang lon = cang dung nhieu\nrec=\"\"\nwhile len(rec)<len(SECRET):\n    best=max(ALPHA, key=lambda c: oracle_time(rec+c+\"\\x00\"))\n    rec+=best\nprint(rec)\nPY\n```\n\n## Phòng thủ\nDùng so sánh **constant-time** (`hmac.compare_digest`); so sánh hash thay vì giá trị\nthô; thêm nhiễu/đệm không đủ — phải loại bỏ phụ thuộc dữ liệu trong nhánh.\n"
+flags:
+- description: Khôi phục flag qua timing
+  value: FLAG{timing_attack_leaks_secret_byte}
+  points: 100
+is_active: true
+max_score: 100

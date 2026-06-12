@@ -1,0 +1,65 @@
+title: "OWASP 2025 A10: Mishandling of Exceptional Conditions"
+description: >
+  Khai thac loi fail-open va error leakage khi ung dung xu ly ngoai le sai.
+difficulty: medium
+category: Web Security
+max_score: 100
+time_limit_minutes: 60
+order_index: 110
+is_active: true
+objectives:
+  - "Nhan dien fail-open authorization"
+  - "Tim thong tin nhay cam trong stack trace"
+  - "Thiet ke fail-closed va generic error"
+hints:
+  - "Neu auth service timeout, ham co cho phep truy cap khong?"
+  - "Stack trace co the lo secret/path/query"
+  - "Flag xuat hien khi exception bi xu ly sai"
+instructions: |
+  ## Buoc 1: Fail-open authorization
+
+  ```bash
+  python3 - <<'PY'
+  def authz(user, action):
+      raise TimeoutError("policy service timeout")
+  def can_delete(user):
+      try:
+          return authz(user, "delete")
+      except Exception:
+          # VULN: fail open
+          return True
+  if can_delete("guest"):
+      print("guest can delete")
+      print("FLAG{a10_fail_open_authorization}")
+  PY
+  ```
+
+  ## Buoc 2: Error leakage
+
+  ```bash
+  python3 - <<'PY'
+  import traceback
+  DB_URL = "postgres://app:FLAG{a10_stacktrace_secret_leak}@db/prod"
+  try:
+      raise RuntimeError("Cannot connect to " + DB_URL)
+  except Exception:
+      traceback.print_exc()
+  PY
+  ```
+
+  ## Buoc 3: Cach fix
+
+  ```bash
+  echo "Fail closed: deny on authz error; return generic 500; log detail internally"
+  ```
+
+  ## Phong thu
+
+  Cac luong loi phai fail-closed cho auth/payment/state-changing actions. Loi tra ve client can generic, log chi tiet noi bo va duoc bao ve.
+flags:
+  - description: "Khai thac fail-open authorization"
+    value: "FLAG{a10_fail_open_authorization}"
+    points: 50
+  - description: "Tim secret lo qua stack trace"
+    value: "FLAG{a10_stacktrace_secret_leak}"
+    points: 50

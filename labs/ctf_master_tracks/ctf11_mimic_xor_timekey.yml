@@ -1,0 +1,21 @@
+title: 'CTF-11 Reverse: The Mimic (XOR key đổi theo thời gian)'
+description: Flag bị XOR bằng key sinh từ thời gian; freeze/hook hàm time để cố định key.
+difficulty: medium
+category: Reverse Engineering
+time_limit_minutes: 60
+order_index: 211
+objectives:
+- Hiểu obfuscation phụ thuộc thời gian
+- Hook/đóng băng nguồn thời gian
+- Khôi phục key tĩnh và giải XOR
+hints:
+- Key = f(time()). Nếu time cố định, key cố định.
+- Dùng LD_PRELOAD hoặc patch để time()->hằng số.
+- Sau khi cố định, XOR ngược lại.
+instructions: "# CTF-11 — The Mimic\n\n## Lý thuyết\nMột số binary sinh key từ `time()` để chống phân tích tĩnh (mỗi lúc một key).\nNhưng nếu ta **đóng băng thời gian** (hook `time()` trả hằng số), key trở nên\ntất định và giải mã được.\n\n## Khai thác (mô phỏng freeze time)\n```bash\npython3 - <<'PY'\nimport time\nFROZEN = 0                                  # gia lap time() -> 0\ndef keystream(t, n): \n    import hashlib; return hashlib.sha256(str(t).encode()).digest()*((n//32)+1)\nflag=b\"FLAG{freeze_time_to_recover_xor_key}\"\nct=bytes(a^b for a,b in zip(flag, keystream(FROZEN,len(flag))))   # ma hoa luc t=0\n# Tan cong: doan/ep t=0 (vi binary chay luc khoi tao) -> tai tao key:\nks=keystream(FROZEN,len(ct))\nprint(bytes(a^b for a,b in zip(ct,ks)).decode())\nPY\n```\n\n## Phòng thủ\nĐối với bảo vệ phần mềm: thời gian không phải bí mật. Dùng khóa thật từ nguồn an\ntoàn (TPM/secure enclave) và xác thực toàn vẹn; obfuscation chỉ làm chậm, không thay mã hóa.\n"
+flags:
+- description: Giải XOR sau khi đóng băng time
+  value: FLAG{freeze_time_to_recover_xor_key}
+  points: 100
+is_active: true
+max_score: 100

@@ -1,0 +1,21 @@
+title: 'CTF-09 Web: DOM XSS in 302 Redirect'
+description: Tham số redirect chưa lọc dẫn tới DOM-based XSS, đánh cắp cookie admin.
+difficulty: medium
+category: Web Security
+time_limit_minutes: 55
+order_index: 209
+objectives:
+- Phân biệt XSS phản chiếu và DOM-based
+- Khai thác sink nguy hiểm (location, innerHTML)
+- Dựng payload đánh cắp cookie
+hints:
+- 'Sink: document.location = params.get(''next'').'
+- 'Scheme javascript: hoặc data: có thể thực thi.'
+- Cookie admin chứa flag.
+instructions: "# CTF-09 — DOM XSS in 302 Redirect\n\n## Lý thuyết\nDOM XSS xảy ra hoàn toàn ở client: dữ liệu từ `location`/`postMessage` chảy vào\nsink nguy hiểm (`innerHTML`, `location`, `eval`) không qua sanitize. Tham số\n`next`/`returnUrl` trong luồng redirect là điểm nóng.\n\n## Khai thác (mô phỏng DOM + sink)\n```bash\npython3 - <<'PY'\nfrom urllib.parse import urlparse, parse_qs\nadmin_cookie = \"session=FLAG{dom_xss_redirect_cookie_theft}\"\ndef render(url):\n    nxt = parse_qs(urlparse(url).query).get(\"next\",[\"\"])[0]\n    # sink nguy hiem: gan thang vao location/innerHTML\n    if nxt.startswith(\"javascript:\"):           # payload thuc thi\n        return admin_cookie                       # mo phong exfil cookie\n    return \"redirect -> \" + nxt\nprint(render(\"/go?next=https://safe.example\"))\nprint(render(\"/go?next=javascript:steal(document.cookie)\"))\nPY\n```\n\n## Phòng thủ\nChỉ cho phép redirect tới allowlist nội bộ; từ chối scheme `javascript:`/`data:`;\nmã hóa output theo ngữ cảnh; bật cookie `HttpOnly`/`SameSite`; áp dụng CSP chặt.\n"
+flags:
+- description: Khai thác DOM XSS lấy cookie
+  value: FLAG{dom_xss_redirect_cookie_theft}
+  points: 100
+is_active: true
+max_score: 100

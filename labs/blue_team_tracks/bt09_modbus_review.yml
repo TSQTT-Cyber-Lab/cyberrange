@@ -1,0 +1,72 @@
+title: "Blue Team T5-03: Rà soát log giao thức công nghiệp (Modbus)"
+description: "Phân tích log Modbus/TCP giả lập để phát hiện ghi trái phép vào thiết bị và master giả mạo."
+difficulty: hard
+category: Network Analysis
+max_score: 100
+time_limit_minutes: 60
+order_index: 29
+is_active: true
+
+objectives:
+  - "Hiểu function code Modbus (đọc vs ghi)"
+  - "Phát hiện lệnh ghi (Write Single Coil/Register) bất thường"
+  - "Phát hiện master/IP không nằm trong allowlist OT"
+
+hints:
+  - "FC=05 Write Single Coil, FC=06 Write Single Register, FC=16 Write Multiple — đều là ghi"
+  - "Trong OT, chỉ HMI/PLC hợp lệ mới được ghi; IP lạ ghi lệnh là nguy hiểm"
+  - "So sánh src IP với allowlist"
+
+instructions: |
+  # Blue Team — Industrial Protocol (Modbus) Log Review
+
+  ## Bối cảnh
+  Hệ thống SCADA ghi nhận lưu lượng Modbus bất thường tới PLC điều khiển van. Bạn
+  xác định lệnh ghi trái phép và thiết bị master giả mạo.
+
+  ## Bước 1: Sinh log Modbus + allowlist
+  ```bash
+  cat > /tmp/modbus.log <<'EOF'
+  2026-05-23T11:00:01Z src=10.20.10.5 dst=10.20.10.50 fc=03 op=ReadHoldingRegisters qty=10
+  2026-05-23T11:00:05Z src=10.20.10.5 dst=10.20.10.50 fc=03 op=ReadHoldingRegisters qty=10
+  2026-05-23T11:02:11Z src=10.20.99.66 dst=10.20.10.50 fc=05 op=WriteSingleCoil coil=12 value=1
+  2026-05-23T11:02:13Z src=10.20.99.66 dst=10.20.10.50 fc=06 op=WriteSingleRegister reg=40001 value=9999
+  EOF
+  cat > /tmp/ot_allowlist.txt <<'EOF'
+  10.20.10.5
+  10.20.10.6
+  EOF
+  echo "Da sinh log Modbus."
+  ```
+
+  ## Bước 2: Phát hiện lệnh ghi trái phép
+  ```bash
+  echo "Cac lenh ghi (fc=05/06/16):"
+  grep -E 'fc=(05|06|16)' /tmp/modbus.log
+  # ghi tu IP khong nam trong allowlist
+  grep -E 'fc=(05|06|16)' /tmp/modbus.log | while read line; do
+      ip=$(echo "$line" | grep -oE 'src=[0-9.]+' | cut -d= -f2)
+      grep -qx "$ip" /tmp/ot_allowlist.txt || echo "WRITE trai phep tu $ip"
+  done
+  grep -E 'fc=(05|06|16)' /tmp/modbus.log | grep -q 'src=10.20.99.66' && echo FLAG{bt09_unauthorized_coil_write}
+  ```
+
+  ## Bước 3: Phát hiện master giả mạo
+  ```bash
+  SRC=$(grep -oE 'src=[0-9.]+' /tmp/modbus.log | cut -d= -f2 | sort -u)
+  for ip in $SRC; do grep -qx "$ip" /tmp/ot_allowlist.txt || echo "Rogue master: $ip"; done
+  echo "$SRC" | grep -q '10.20.99.66' && echo FLAG{bt09_rogue_master_detected}
+  ```
+
+  ## Phòng thủ
+  - Phân vùng OT (Purdue), allowlist master, chặn ghi từ IP ngoài HMI/EWS.
+  - IDS OT (Zeek/Suricata + parser Modbus); cảnh báo function code ghi bất thường.
+  - Map ATT&CK for ICS: T0855 (Unauthorized Command Message), T0886 (Remote Services).
+
+flags:
+  - description: "Phát hiện ghi coil/register trái phép"
+    value: "FLAG{bt09_unauthorized_coil_write}"
+    points: 50
+  - description: "Phát hiện master giả mạo"
+    value: "FLAG{bt09_rogue_master_detected}"
+    points: 50

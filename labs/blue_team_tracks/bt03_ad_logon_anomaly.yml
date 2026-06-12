@@ -1,0 +1,69 @@
+title: "Blue Team T2-01: Điều tra đăng nhập bất thường trong Active Directory"
+description: "Phân tích Windows Security Log (4625/4624/5140/4663) để phát hiện chiếm đoạt tài khoản."
+difficulty: medium
+category: Forensics
+max_score: 100
+time_limit_minutes: 50
+order_index: 23
+is_active: true
+
+objectives:
+  - "Hiểu ý nghĩa Event ID 4624, 4625, 4672, 5140, 4663"
+  - "Dựng timeline đăng nhập theo user/host/source IP"
+  - "Phân biệt đăng nhập hợp lệ với hành vi chiếm đoạt tài khoản"
+
+hints:
+  - "Nhiều 4625 (fail) từ cùng IP rồi 4624 (success) là dấu hiệu brute-force thành công"
+  - "Đối chiếu SourceIP với asset_owner để xem host có hợp lệ không"
+  - "5140/4663 cho biết tài nguyên nhạy cảm bị truy cập sau khi đăng nhập"
+
+instructions: |
+  # Blue Team — AD Logon Anomaly
+
+  ## Bối cảnh
+  SOC nhận cảnh báo: nhiều lần đăng nhập thất bại rồi thành công vào FILE-SRV01 bằng
+  tài khoản kế toán `lan.kt`. Xác định đây là người dùng thật hay account takeover.
+
+  ## Bước 1: Sinh log Security + bảng chủ sở hữu tài sản
+  ```bash
+  cat > /tmp/ad_logon.log <<'EOF'
+  2026-05-12T01:12:04Z AD-DC01 4625 AccountName=lan.kt SourceIP=10.10.30.44 LogonType=3 Reason=BadPassword
+  2026-05-12T01:12:16Z AD-DC01 4625 AccountName=lan.kt SourceIP=10.10.30.44 LogonType=3 Reason=BadPassword
+  2026-05-12T01:12:27Z AD-DC01 4625 AccountName=lan.kt SourceIP=10.10.30.44 LogonType=3 Reason=BadPassword
+  2026-05-12T01:12:42Z AD-DC01 4624 AccountName=lan.kt SourceIP=10.10.30.44 LogonType=3 Workstation=WIN10-HR07
+  2026-05-12T01:13:02Z FILE-SRV01 5140 AccountName=lan.kt ShareName=Finance SourceIP=10.10.30.44
+  2026-05-12T01:14:33Z FILE-SRV01 4663 AccountName=lan.kt ObjectName=D:\Finance\Payroll_2026.xlsx AccessMask=ReadData
+  EOF
+  cat > /tmp/asset_owner.csv <<'EOF'
+  user,usual_host,usual_ip,dept
+  lan.kt,WIN10-FIN02,10.10.30.12,Finance
+  EOF
+  echo "Da sinh log."
+  ```
+
+  ## Bước 2: Phát hiện brute-force thành công từ host lạ
+  ```bash
+  FAILS=$(grep -c "4625 AccountName=lan.kt" /tmp/ad_logon.log)
+  SUCCESS_IP=$(grep "4624 AccountName=lan.kt" /tmp/ad_logon.log | grep -oE 'SourceIP=[0-9.]+' | cut -d= -f2)
+  USUAL_IP=$(awk -F, 'NR==2{print $3}' /tmp/asset_owner.csv)
+  echo "Fails=$FAILS | SuccessIP=$SUCCESS_IP | UsualIP=$USUAL_IP"
+  if [ "$FAILS" -ge 3 ] && [ "$SUCCESS_IP" != "$USUAL_IP" ]; then echo FLAG{bt03_account_takeover_suspected}; fi
+  ```
+
+  ## Bước 3: Xác định truy cập tài nguyên nhạy cảm
+  ```bash
+  grep -q "Payroll_2026.xlsx" /tmp/ad_logon.log && echo FLAG{bt03_sensitive_file_accessed}
+  ```
+
+  ## Phòng thủ
+  - Cô lập WIN10-HR07, reset mật khẩu `lan.kt`, rà soát 4648/4672.
+  - Bật MFA cho truy cập từ xa; cảnh báo đăng nhập ngoài giờ/host lạ.
+  - Map ATT&CK: T1110 (Brute Force), T1078 (Valid Accounts).
+
+flags:
+  - description: "Nghi vấn chiếm đoạt tài khoản"
+    value: "FLAG{bt03_account_takeover_suspected}"
+    points: 50
+  - description: "Tài nguyên nhạy cảm bị truy cập"
+    value: "FLAG{bt03_sensitive_file_accessed}"
+    points: 50

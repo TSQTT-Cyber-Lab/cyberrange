@@ -1,0 +1,60 @@
+title: 'CTF-13 Reverse: The Chameleon (hành vi theo argv[0])'
+description: Binary đổi hành vi theo tên file/argv[0]; đổi tên thành 'debug' để lộ flag.
+difficulty: easy
+category: Reverse Engineering
+time_limit_minutes: 40
+order_index: 213
+objectives:
+- Hiểu argv[0] và cách chương trình đọc tên của chính nó
+- Dùng ltrace/strings để tìm điều kiện
+- Kích hoạt nhánh ẩn
+hints:
+- Chương trình so sánh argv[0] với 'debug'.
+- Tạo symlink/đổi tên rồi chạy.
+- ltrace để thấy strcmp.
+instructions: '# CTF-13 — The Chameleon
+
+
+  ## Lý thuyết
+
+  `argv[0]` là tên mà process được gọi. Một số binary phân nhánh theo `argv[0]`
+
+  (busybox làm điều này). Đổi tên/symlink thành `debug` kích hoạt nhánh ẩn.
+
+
+  ## Khai thác
+
+  ```bash
+
+  cat > /tmp/chameleon.py <<''PY''
+
+  import sys, os
+
+  name=os.path.basename(sys.argv[0])
+
+  if name=="debug": print("FLAG{argv0_controls_program_behavior}")
+
+  else: print("Khong co gi o day. (argv[0]=%s)" % name)
+
+  PY
+
+  python3 /tmp/chameleon.py                 # chay binh thuong
+
+  ln -sf /tmp/chameleon.py /tmp/debug 2>/dev/null || cp /tmp/chameleon.py /tmp/debug
+
+  python3 /tmp/debug                        # argv[0]=debug -> lo flag
+
+  ```
+
+
+  ## Phòng thủ
+
+  Không dùng `argv[0]` cho quyết định bảo mật; nó do người gọi kiểm soát hoàn toàn.
+
+  '
+flags:
+- description: Kích hoạt nhánh ẩn qua argv[0]
+  value: FLAG{argv0_controls_program_behavior}
+  points: 100
+is_active: true
+max_score: 100

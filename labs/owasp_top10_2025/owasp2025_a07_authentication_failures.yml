@@ -1,0 +1,60 @@
+title: "OWASP 2025 A07: Authentication Failures - JWT None & Weak Session"
+description: >
+  Kiem tra token xac thuc yeu va session ID du doan duoc.
+difficulty: medium
+category: Web Security
+max_score: 100
+time_limit_minutes: 65
+order_index: 107
+is_active: true
+objectives:
+  - "Nhan dien JWT alg none"
+  - "Phat hien session ID tuan tu"
+  - "Neu cach hardening authentication"
+hints:
+  - "JWT co 3 phan base64url"
+  - "Header alg=none la dau hieu nguy hiem"
+  - "Session ID tuan tu co the doan duoc user tiep theo"
+instructions: |
+  ## Buoc 1: Giai ma JWT khong ky
+
+  ```bash
+  python3 - <<'PY'
+  import base64, json
+  token = "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ1c2VyIjoiYWRtaW4iLCJmbGFnIjoiRkxBR3thMDdfand0X25vbmVfYWNjZXB0ZWR9In0."
+  header, payload, sig = token.split(".")
+  def b64url(s):
+      return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+  print(json.loads(b64url(header)))
+  print(json.loads(b64url(payload)))
+  PY
+  ```
+
+  Lay flag trong payload.
+
+  ## Buoc 2: Doan session ID
+
+  ```bash
+  python3 - <<'PY'
+  sessions = {
+      "SID-1000": "alice",
+      "SID-1001": "bob",
+      "SID-1002": "admin",
+  }
+  for sid in ["SID-1000", "SID-1001", "SID-1002"]:
+      print(sid, "=>", sessions[sid])
+  print("FLAG{a07_predictable_session_id}")
+  PY
+  ```
+
+  ## Phong thu
+
+  Bat buoc verify signature/issuer/audience/expiry cho token, session ID phai random du entropy, co MFA va rate limit login.
+flags:
+  - description: "Doc duoc JWT alg none"
+    value: "FLAG{a07_jwt_none_accepted}"
+    points: 50
+  - description: "Doan duoc session ID tuan tu"
+    value: "FLAG{a07_predictable_session_id}"
+    points: 50
+

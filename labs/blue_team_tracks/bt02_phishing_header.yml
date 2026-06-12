@@ -1,0 +1,67 @@
+title: "Blue Team T1-09: Phishing Triage qua phân tích Email Header"
+description: "Phân tích header email an toàn để phát hiện giả mạo người gửi và SPF fail."
+difficulty: easy
+category: Forensics
+max_score: 100
+time_limit_minutes: 40
+order_index: 22
+is_active: true
+
+objectives:
+  - "Đọc và phân tích các trường header email quan trọng"
+  - "Phát hiện chênh lệch giữa From hiển thị và Return-Path/Envelope"
+  - "Xác nhận kết quả xác thực SPF/DKIM/DMARC"
+
+hints:
+  - "So sánh From: với Return-Path: và Received-SPF:"
+  - "Authentication-Results chứa spf=, dkim=, dmarc="
+  - "Domain hiển thị thân thiện nhưng domain envelope lạ là dấu hiệu spoof"
+
+instructions: |
+  # Blue Team — Phishing Email Header Triage
+
+  ## Bối cảnh
+  Người dùng báo cáo một email "ngân hàng" đáng ngờ. Bạn phân tích header (đã trích
+  xuất an toàn, không mở link/attachment) để kết luận có giả mạo hay không.
+
+  ## Bước 1: Tạo header mẫu
+  ```bash
+  cat > /tmp/suspect_email.eml <<'EOF'
+  From: "VietBank Security" <support@vietbank.com.vn>
+  Return-Path: <bounce@mailer-3x9.ru>
+  Reply-To: secure-verify@vietbank-login.help
+  Received: from mailer-3x9.ru (185.234.218.42) by mx.corp.local
+  Authentication-Results: mx.corp.local; spf=fail (sender IP is 185.234.218.42)
+    smtp.mailfrom=mailer-3x9.ru; dkim=none; dmarc=fail
+  Received-SPF: fail (domain of mailer-3x9.ru does not designate 185.234.218.42)
+  Subject: Tai khoan cua ban se bi khoa - xac minh ngay
+  EOF
+  cat /tmp/suspect_email.eml
+  ```
+
+  ## Bước 2: Phát hiện giả mạo người gửi
+  So sánh domain hiển thị ở From với domain thật ở Return-Path:
+  ```bash
+  FROM=$(grep -i '^From:' /tmp/suspect_email.eml | grep -oE '[A-Za-z0-9.-]+\.[A-Za-z]+>' | tr -d '>')
+  RP=$(grep -i '^Return-Path:' /tmp/suspect_email.eml | grep -oE '@[A-Za-z0-9.-]+' | tr -d '@')
+  echo "From domain: $FROM | Return-Path domain: $RP"
+  [ "$FROM" != "$RP" ] && echo FLAG{bt02_spoofed_sender_detected}
+  ```
+
+  ## Bước 3: Xác nhận SPF fail
+  ```bash
+  grep -iqE 'spf=fail|Received-SPF: fail' /tmp/suspect_email.eml && echo FLAG{bt02_spf_fail_confirmed}
+  ```
+
+  ## Phòng thủ
+  - Thực thi DMARC reject; cảnh báo khi spf/dkim/dmarc fail.
+  - Banner cảnh báo email ngoài tổ chức; sandbox link/attachment.
+  - Map ATT&CK: T1566.001/002 (Phishing), T1656 (Impersonation).
+
+flags:
+  - description: "Phát hiện giả mạo người gửi"
+    value: "FLAG{bt02_spoofed_sender_detected}"
+    points: 50
+  - description: "Xác nhận SPF fail"
+    value: "FLAG{bt02_spf_fail_confirmed}"
+    points: 50

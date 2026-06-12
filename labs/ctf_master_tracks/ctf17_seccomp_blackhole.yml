@@ -1,0 +1,73 @@
+title: 'CTF-17 Pwn: The Black Hole (seccomp + GOT overwrite)'
+description: Chỉ còn read/write/exit do seccomp; khai thác format string ghi đè GOT để đọc flag qua write.
+difficulty: hard
+category: Binary Exploitation
+time_limit_minutes: 90
+order_index: 217
+objectives:
+- Hiểu seccomp giới hạn syscall
+- Lập kế hoạch exfil chỉ với read/write
+- Mô phỏng ghi đè GOT để chuyển luồng
+hints:
+- Không có execve -> không spawn shell.
+- Đọc flag bằng open/read/write (nếu open bị cấm, dùng FD đã mở).
+- Format string %n để ghi địa chỉ.
+instructions: '# CTF-17 — The Black Hole
+
+
+  ## Lý thuyết
+
+  `seccomp` chỉ cho phép `read/write/exit` → không thể `execve` lấy shell. Mục tiêu
+
+  chuyển sang **orw** (open-read-write) hoặc dùng FD đã mở để in flag. Lỗi format
+
+  string (`%n`) cho phép ghi tùy ý (vd ghi đè GOT entry để đổi luồng thực thi).
+
+
+  ## Mô phỏng pipeline khai thác (chạy được)
+
+  ```bash
+
+  python3 - <<''PY''
+
+  # Mo phong: chi co read/write/exit. Flag o FD da mo san (fd=3).
+
+  import os
+
+  flag=b"FLAG{seccomp_orw_got_overwrite_chain}"
+
+  r,w=os.pipe(); os.write(w,flag); os.close(w)        # gia lap "fd mo san chua flag"
+
+  # Khai thac: dung ''read'' tu fd roi ''write'' ra stdout (khong can execve)
+
+  data=os.read(r, 64)
+
+  os.write(1, b"Leaked via read+write: "+data+b"\n")
+
+  PY
+
+  ```
+
+
+  ## Lý thuyết khai thác thật (tham khảo)
+
+  1. Rò địa chỉ libc/stack qua format string (`%p`).
+
+  2. Ghi `%n` vào GOT của `exit` -> trỏ tới ROP gadget.
+
+  3. Dựng chuỗi ROP `open("flag")`, `read`, `write(1,...)`.
+
+
+  ## Phòng thủ
+
+  Bật RELRO đầy đủ (GOT chỉ đọc), PIE+ASLR, stack canary, và format string an toàn
+
+  (`printf("%s", user)`). seccomp nên kèm kiểm soát FD và đường dẫn.
+
+  '
+flags:
+- description: Exfil flag chỉ với read/write
+  value: FLAG{seccomp_orw_got_overwrite_chain}
+  points: 100
+is_active: true
+max_score: 100

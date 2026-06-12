@@ -1,0 +1,21 @@
+title: 'CTF-18 Pwn: Stackless Stack (ROP + mprotect)'
+description: Xây chuỗi ROP gọi mprotect biến vùng nhớ thành thực thi rồi nhảy vào shellcode.
+difficulty: hard
+category: Binary Exploitation
+time_limit_minutes: 90
+order_index: 218
+objectives:
+- Hiểu ROP và gadget
+- Lập chuỗi gọi mprotect(addr, len, RWX)
+- Mô phỏng kiểm tra tính đúng của chuỗi
+hints:
+- Cần gadget pop rdi/rsi/rdx; ret.
+- mprotect(page, size, 7) -> RWX.
+- Sau đó jmp tới shellcode đã ghi.
+instructions: "# CTF-18 — Stackless Stack\n\n## Lý thuyết\nKhi không có shellcode-executable (NX bật) hoặc stack \"lạ\", ROP nối các \"gadget\"\n(kết thúc bằng `ret`) để gọi `mprotect` cấp quyền `RWX` cho một trang nhớ, rồi\nnhảy vào shellcode đã ghi sẵn.\n\n## Mô phỏng \"ROP VM\" kiểm tra chuỗi (chạy được)\n```bash\npython3 - <<'PY'\nPROT_RWX=7\nstate={\"rdi\":None,\"rsi\":None,\"rdx\":None,\"exec_ok\":False}\n# Chuoi ROP do hoc vien dung (pop gadgets + goi mprotect):\nchain=[(\"pop_rdi\",0x400000),(\"pop_rsi\",0x1000),(\"pop_rdx\",PROT_RWX),(\"call_mprotect\",)]\nfor g in chain:\n    if g[0]==\"pop_rdi\": state[\"rdi\"]=g[1]\n    elif g[0]==\"pop_rsi\": state[\"rsi\"]=g[1]\n    elif g[0]==\"pop_rdx\": state[\"rdx\"]=g[1]\n    elif g[0]==\"call_mprotect\":\n        if state[\"rdx\"]==PROT_RWX and state[\"rdi\"] and state[\"rsi\"]:\n            state[\"exec_ok\"]=True\nprint(\"Trang nho RWX?\", state[\"exec_ok\"])\nif state[\"exec_ok\"]: print(\"FLAG{rop_mprotect_rwx_then_jump_shellcode}\")\nPY\n```\n\n## Phòng thủ\nBật NX + full RELRO + PIE/ASLR; CFI/CET (shadow stack, IBT); tránh gadget hữu ích;\nkiểm soát kích thước ghi (bounds check) để chặn tràn ban đầu.\n"
+flags:
+- description: Dựng ROP chain hợp lệ gọi mprotect
+  value: FLAG{rop_mprotect_rwx_then_jump_shellcode}
+  points: 100
+is_active: true
+max_score: 100

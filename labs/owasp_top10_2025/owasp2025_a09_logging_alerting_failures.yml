@@ -1,0 +1,67 @@
+title: "OWASP 2025 A09: Security Logging and Alerting Failures"
+description: >
+  Dieu tra login brute force khong duoc canh bao va thiet ke rule alert co nguong hop ly.
+difficulty: easy
+category: Forensics
+max_score: 100
+time_limit_minutes: 45
+order_index: 109
+is_active: true
+objectives:
+  - "Phan tich log xac thuc"
+  - "Tim brute-force pattern"
+  - "Viet rule alert don gian"
+hints:
+  - "Dem so lan FAIL theo IP"
+  - "IP co nhieu FAIL lien tiep can bi alert"
+  - "Dung awk/cut/sort/uniq hoac Python"
+instructions: |
+  ## Buoc 1: Tao log su kien
+
+  ```bash
+  cat > /tmp/auth.log <<'EOF'
+  2026-05-30T10:00:01Z LOGIN_FAIL user=admin ip=10.0.0.8
+  2026-05-30T10:00:02Z LOGIN_FAIL user=admin ip=10.0.0.8
+  2026-05-30T10:00:03Z LOGIN_FAIL user=admin ip=10.0.0.8
+  2026-05-30T10:00:04Z LOGIN_FAIL user=admin ip=10.0.0.8
+  2026-05-30T10:00:05Z LOGIN_FAIL user=admin ip=10.0.0.8
+  2026-05-30T10:01:00Z LOGIN_OK user=admin ip=10.0.0.8
+  EOF
+  cat /tmp/auth.log
+  ```
+
+  ## Buoc 2: Phat hien IP tan cong
+
+  ```bash
+  awk '/LOGIN_FAIL/{print $4}' /tmp/auth.log | sort | uniq -c
+  python3 - <<'PY'
+  from collections import Counter
+  ips = []
+  for line in open("/tmp/auth.log"):
+      if "LOGIN_FAIL" in line:
+          ips.append(line.split("ip=")[1].strip())
+  for ip, count in Counter(ips).items():
+      if count >= 5:
+          print("alert brute force", ip)
+          print("FLAG{a09_bruteforce_alert_created}")
+  PY
+  ```
+
+  ## Buoc 3: Tim diem thieu sot logging
+
+  ```bash
+  echo "No request_id, no user_agent, no alert destination"
+  echo "FLAG{a09_missing_alerting_pipeline}"
+  ```
+
+  ## Phong thu
+
+  Log su kien auth/authorization quan trong, bao ve log khoi sua xoa, dat nguong alert va co quy trinh xu ly.
+flags:
+  - description: "Tao alert brute force tu log"
+    value: "FLAG{a09_bruteforce_alert_created}"
+    points: 60
+  - description: "Nhan dien thieu alerting pipeline"
+    value: "FLAG{a09_missing_alerting_pipeline}"
+    points: 40
+
